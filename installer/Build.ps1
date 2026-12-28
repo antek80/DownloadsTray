@@ -1,4 +1,5 @@
 #requires -Version 7.2
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.0')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $compiler=Get-ChildItem -Path (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),(Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -20,6 +21,6 @@ foreach($locale in 'en','pl'){
     & $pwsh -NoLogo -NoProfile -STA -File "$root\tests\Smoke.ps1" -Ui $locale
     if($LASTEXITCODE){throw "Tests failed for $locale"}
 }
-& $compiler.FullName /Qp "$PSScriptRoot\DownloadsTray.iss"
+& $compiler.FullName /Qp "/DAppVersion=$Version" "$PSScriptRoot\DownloadsTray.iss"
 if($LASTEXITCODE){throw "Inno Setup compiler failed ($LASTEXITCODE)"}
 Get-FileHash "$root\dist\*.exe" -Algorithm SHA256

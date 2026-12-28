@@ -1,8 +1,11 @@
 #requires -Version 7.2
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.0',[switch]$Signed)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true'){throw 'This install/uninstall test requires a disposable GitHub runner.'}
 $root=Split-Path -Parent $PSScriptRoot
-$exe=Get-Item "$root\dist\DownloadsTray-Setup-1.0.0-x64.exe"
+$source=if($Signed){'signed'}else{'dist'}
+$exe=Get-Item "$root\$source\DownloadsTray-Setup-$Version-x64.exe"
+if($Signed){& "$PSScriptRoot\Check-SignedSetup.ps1" -Path $exe.FullName -Version $Version}
 $dest=Join-Path $env:RUNNER_TEMP 'Downloads Tray Test'
 if(Test-Path $dest){throw 'Expected empty test path'}
 $log=Join-Path $env:RUNNER_TEMP 'setup.log'

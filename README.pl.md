@@ -64,6 +64,10 @@ Logika znajduje się w [app/DownloadsTray.ps1](app/DownloadsTray.ps1), a widoki 
 
 Wyłącz **Uruchamiaj przy logowaniu**, wybierz **Zakończ** i usuń katalog aplikacji. Pliki w folderze Pobrane pozostaną na miejscu.
 
+## Podpis cyfrowy
+
+Wydanie 1.0.0 pozostaje niepodpisane. Przygotowujemy integrację z SignPath Foundation. [Zasady podpisywania kodu](CODE_SIGNING.md).
+
 ## Licencja
 
 Cały kod projektu jest udostępniony na [licencji MIT](LICENSE).

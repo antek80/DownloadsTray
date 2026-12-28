@@ -12,7 +12,7 @@ Open recent downloads from a small arrow next to the Windows clock. Select files
 2. Choose whether to start at sign-in. Setup installs for your account and includes its own PowerShell runtime.
 3. Launch **Downloads Tray** from Start. If Windows hides the arrow in the overflow menu, drag it next to the clock.
 
-The installer is unsigned. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
+The 1.0.0 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the status of the proposed SignPath Foundation integration. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
 
 ## Use
 
@@ -40,7 +40,7 @@ pwsh -NoProfile -STA -File .\tests\Smoke.ps1 -Ui pl
 
 Pass `-Language en` or `-Language pl` to override the UI language. Tests use temporary fixtures and mock clipboard writes and the final drag operation. Add `-Render` to refresh the screenshot.
 
-To build the installer from a clean checkout, install Inno Setup 6.3 or later in the 6.x series and run `pwsh -NoProfile -File .\installer\Build.ps1`. The build verifies the pinned Microsoft PowerShell archive and executable, runs both language tests and writes the installer to `dist`. The manual GitHub Actions workflow also installs, starts, stops and uninstalls it on a Windows runner before creating a draft release.
+To build the installer from a clean checkout, install Inno Setup 6.3 or later in the 6.x series and run `pwsh -NoProfile -File .\installer\Build.ps1`. The build verifies the pinned Microsoft PowerShell archive and executable, runs both language tests and writes the installer to `dist`. The manual [signing workflow](installer/SIGNING.md) requires SignPath approval and configuration. It is designed to check the signed installer on a Windows runner before manual publication.
 
 ## Privacy and licensing
 
