@@ -1,63 +1,49 @@
-# Pobrane na pasku
+# Downloads Tray
 
-Szybki dostęp do ostatnich pobrań z paska zadań Windows 11. Kliknij strzałkę przy zegarze, zaznacz pliki i przeciągnij je do folderu lub załącz do wiadomości. Możesz też kliknąć ikonę kopiowania obok licznika i wkleić pliki przez **Ctrl+V**.
+[**Download the Windows 11 x64 installer**](https://github.com/antek80/DownloadsTray/releases/latest/download/DownloadsTray-Setup-1.0.0-x64.exe) · [Releases and checksums](https://github.com/antek80/DownloadsTray/releases) · [Po polsku](README.pl.md)
 
-![Panel Pobrane z trzema zaznaczonymi plikami i przyciskiem kopiowania](docs/panel.png)
+Open recent downloads from a small arrow next to the Windows clock. Select files, copy them with **Ctrl+C** or drag the group into a folder, a chat or an email.
 
-## Uruchomienie
+![Downloads Tray with three files selected and a copy button in the header](docs/panel.png)
 
-Aplikacja wymaga Windows 11 i [PowerShell 7.2 lub nowszego](https://github.com/PowerShell/PowerShell/releases) z poleceniem `pwsh`. Interfejs jest po polsku i korzysta z WPF, Windows Forms oraz systemowych ikon Segoe Fluent Icons.
+## Install
 
-1. [Pobierz ZIP](https://github.com/antek80/PobraneNaPasku/archive/refs/heads/main.zip) i rozpakuj go w folderze, w którym chcesz zachować aplikację.
-2. Otwórz terminal w katalogu zawierającym ten plik README.
-3. Uruchom aplikację poniższym poleceniem.
+1. Download **DownloadsTray-Setup-1.0.0-x64.exe** and run it on Windows 11 x64.
+2. Choose whether to start at sign-in. Setup installs for your account and includes its own PowerShell runtime.
+3. Launch **Downloads Tray** from Start. If Windows hides the arrow in the overflow menu, drag it next to the clock.
 
-```powershell
-pwsh -NoProfile -STA -File .\app\Pobrane.ps1
-```
+The installer is unsigned. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
 
-Aby uruchomić ją w tle z PowerShell 7, użyj poniższego polecenia.
+## Use
 
-```powershell
-Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile -STA -WindowStyle Hidden -File ".\app\Pobrane.ps1"'
-```
-
-Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzałkę pobierania obok zegara. W menu **…** możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie skryptu otwiera listę istniejącej instancji.
-
-## Obsługa
-
-| Czynność | Jak to zrobić |
+| Action | How |
 | --- | --- |
-| Otwórz plik | Kliknij nazwę, gdy nic nie jest zaznaczone. Dla niektórych typów, np. programów, otworzy się folder z zaznaczonym plikiem. |
-| Pokaż w Eksploratorze | Kliknij folder po prawej stronie wiersza. |
-| Zaznacz kilka plików | Użyj pól wyboru lub **Ctrl + klik**. Po pierwszym zaznaczeniu możesz klikać kolejne nazwy. |
-| Zaznacz zakres | Zaznacz pierwszy plik i kliknij ostatni z wciśniętym **Shift**. |
-| Zaznacz wszystkie widoczne gotowe pliki | **Ctrl+A** |
-| Skopiuj zaznaczone pliki | Ikona dwóch kartek lub **Ctrl+C**. Wklej w miejscu docelowym przez **Ctrl+V**. |
-| Przeciągnij grupę | Chwyć nazwę lub ikonę jednego z zaznaczonych plików. Domyślna operacja to kopiowanie. |
-| Przenieś do folderu | Przytrzymaj **Shift** przed rozpoczęciem przeciągania. Miejsce docelowe musi obsługiwać przenoszenie. |
-| Wyczyść wybór lub zamknij panel | **Esc** |
+| Open a file | Click its name with nothing selected. Executables and some other types are shown in Explorer. |
+| Show in Explorer | Click the folder icon on the right. |
+| Pick files | Use checkboxes or Ctrl+click. Shift+click selects a range. |
+| Select all visible completed files | Ctrl+A |
+| Copy files | Click the copy icon or press Ctrl+C, then Ctrl+V at the destination. |
+| Drag a group | Drag the name or icon of a selected file. Hold Shift before dragging to request a move. |
+| Clear selection or close | Esc |
 
-## Jak działa
+The app follows the Windows theme and uses Polish on Polish Windows, English elsewhere. The menu controls previews and startup. The panel shows up to eight recent files from the system Downloads folder, including locally copied files. A yellow dot indicates a partial file such as `.crdownload` or `.part`. A green dot indicates new completed files. Detection depends on the way the downloading app writes files.
 
-Aplikacja lokalnie sprawdza systemowy folder Pobrane i pokazuje do ośmiu ostatnich plików. Widzi również pliki skopiowane do tego folderu. Pliki w innych lokalizacjach pozostają poza listą. Żółta kropka oznacza wykrycie pliku tymczasowego, np. `.crdownload` lub `.part`. Zielona sygnalizuje nowy gotowy plik. Rozpoznawanie pobierania zależy od sposobu zapisu używanego przez przeglądarkę.
+## Build and test
 
-Program nie wymaga konta ani serwera. Korzysta z systemowego schowka po wybraniu kopiowania. Ustawienie podglądu zapisuje w pliku `app/bez-podgladu`, a ewentualny zapis błędu w `app/blad.txt`. Włączenie autostartu dodaje skrót bieżącego użytkownika do folderu Autostart.
-
-## Testy i rozwój
+For source builds use Windows 11 and PowerShell 7.2 or newer. Run from the repository root.
 
 ```powershell
-pwsh -NoProfile -STA -File .\tests\Smoke.ps1
+pwsh -NoProfile -STA -File .\app\DownloadsTray.ps1
+pwsh -NoProfile -STA -File .\tests\Smoke.ps1 -Ui en
+pwsh -NoProfile -STA -File .\tests\Smoke.ps1 -Ui pl
 ```
 
-Testy korzystają z plików tymczasowych. Sprawdzają zaznaczanie, odświeżanie listy, format danych schowka i grupowanie plików do przeciągnięcia. Zastępują zapis do schowka i docelową operację przeciągania funkcjami testowymi. Opcja `-Render` odświeża zrzut w `docs/panel.png` na przykładowych danych.
+Pass `-Language en` or `-Language pl` to override the UI language. Tests use temporary fixtures and mock clipboard writes and the final drag operation. Add `-Render` to refresh the screenshot.
 
-Logika znajduje się w [app/Pobrane.ps1](app/Pobrane.ps1), a widoki w plikach XAML w tym samym katalogu. Zgłoszenia błędów i pull requesty są mile widziane. Przed wysłaniem zrzutu ekranu lub logu usuń prywatne nazwy i ścieżki.
+To build the installer from a clean checkout, install Inno Setup 6.3 or later in the 6.x series and run `pwsh -NoProfile -File .\installer\Build.ps1`. The build verifies the pinned Microsoft PowerShell archive and executable, runs both language tests and writes the installer to `dist`. The manual GitHub Actions workflow also installs, starts, stops and uninstalls it on a Windows runner before creating a draft release.
 
-## Usunięcie aplikacji
+## Privacy and licensing
 
-Wyłącz **Uruchamiaj przy logowaniu**, wybierz **Zakończ** i usuń katalog aplikacji. Pliki w folderze Pobrane pozostaną na miejscu.
+File monitoring runs locally. No account or server is required. The preview preference and any error log are stored alongside the script. Review file paths before sharing logs or screenshots.
 
-## Licencja
-
-Cały kod projektu jest udostępniony na [licencji MIT](LICENSE).
+The app is [MIT licensed](LICENSE). The installer bundles Microsoft PowerShell with its own license and third-party notices under `runtime`.

@@ -3,33 +3,74 @@ using namespace System.Windows.Threading
 using namespace System.Windows.Forms
 using namespace System.IO
 #requires -Version 7.2
-param([string]$TestFolder, [switch]$Login, [switch]$SetStartup)
+param(
+    [string]$TestFolder, [switch]$Login, [switch]$SetStartup, [switch]$ExitApp,
+    [ValidateSet('auto','pl','en')][string]$Language='auto'
+)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms,PresentationFramework,PresentationCore,WindowsBase,System.Drawing
 $test=[bool]$TestFolder
 $root=$PSScriptRoot
+$polish=$Language -eq 'pl' -or ($Language -eq 'auto' -and [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'pl')
+$en=@{
+    'Opcje pobierania'='Download options'
+    'Podgląd pobierania'='Download preview'
+    'Ostatnio pobrane'='Recent downloads'
+    'Otwórz folder Pobrane'='Open Downloads folder'
+    'Pokazuj krótki podgląd'='Show download previews'
+    'Uruchamiaj przy logowaniu'='Start at sign-in'
+    'Zakończ'='Quit'
+    'Wyczyść zaznaczenie (Esc)'='Clear selection (Esc)'
+    'Kopiuj zaznaczone pliki'='Copy selected files'
+    'Pokaż w folderze'='Show in folder'
+    'Zaznacz plik'='Select file'
+    'Odznacz plik'='Deselect file'
+    'Tu pojawią się pobrane pliki'='Your downloads will appear here'
+    'Pobrane'='Downloads'
+    'Opcje'='Options'
+}
+function Read-View([string]$name){
+    $markup=[File]::ReadAllText((Join-Path $root $name))
+    if(!$polish){
+        foreach($key in ($en.Keys | Sort-Object Length -Descending)){
+            $markup=$markup.Replace($key,$en[$key])
+        }
+    }
+    return $markup
+}
+function Localize([string]$key){if($polish){return $key};return $en[$key]}
 function Save-Failure($failure) {
     try { [File]::WriteAllText("$root\blad.txt",("$(Get-Date -Format s) "+$failure.Exception.Message+[Environment]::NewLine+$failure.ScriptStackTrace)) } catch {}
 }
 trap {if($test){throw $_};Save-Failure $_;exit 1}
-$link=Join-Path ([Environment]::GetFolderPath('Startup')) 'Pobrane na pasku.lnk'
+$link=Join-Path ([Environment]::GetFolderPath('Startup')) 'Downloads Tray.lnk'
 function Set-LoginShortcut {
     $shell=New-Object -ComObject WScript.Shell
     $shortcut=$shell.CreateShortcut($link)
     $shortcut.TargetPath="$PSHOME\pwsh.exe"
-    $shortcut.Arguments='-NoLogo -NoProfile -STA -WindowStyle Hidden -File "'+$root+'\Pobrane.ps1" -Login'
+    $shortcut.Arguments='-NoLogo -NoProfile -STA -WindowStyle Hidden -File "'+$root+'\DownloadsTray.ps1" -Login'
     $shortcut.WorkingDirectory=$root
     $shortcut.WindowStyle=7
-    $shortcut.IconLocation="$root\Pobrane.ico,0"
-    $shortcut.Description='Pobrane na pasku'
+    $shortcut.IconLocation="$root\DownloadsTray.ico,0"
+    $shortcut.Description='Downloads Tray'
     $shortcut.Save()
 }
 if($SetStartup -and !$test){Set-LoginShortcut;exit 0}
-$signalName='Local\PobraneNaPasku.PS.1'
+$signalName='Local\DownloadsTray.PS.1'
 if($test){$signalName+='.Test.'+[guid]::NewGuid().ToString('N')}
+$stopName=$signalName+'.Stop'
+if($ExitApp){
+    $event=$null
+    if([Threading.EventWaitHandle]::TryOpenExisting($stopName,[ref]$event)){
+        [void]$event.Set()
+        $event.Dispose()
+    }
+    exit 0
+}
 $first=$false
 $signal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,$signalName,[ref]$first)
 if(!$first) {if(!$Login){[void]$signal.Set()};exit 0}
+$stopSignal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,$stopName)
 $folder=if($test){[Path]::GetFullPath($TestFolder)}else{
     $key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders')
     try{$key.GetValue('{374DE290-123F-4565-9164-39C4925E467B}',(Join-Path $env:USERPROFILE 'Downloads'))}finally{$key.Close()}
@@ -66,7 +107,7 @@ function New-TrayGlyph([string]$ink,[string]$badge,[string]$rim,[int]$pixels=32)
     }finally{$stream.Dispose();$bw.Dispose();$out.Dispose();$pen.Dispose();$gfx.Dispose();$bmp.Dispose()}
 }
 $tray=[NotifyIcon]::new()
-$tray.Text='Pobrane na pasku'
+$tray.Text='Downloads Tray'
 $icons=@()
 $themeCache=@{key='';next=[datetime]::MinValue}
 function Update-Theme {
@@ -107,10 +148,10 @@ function Update-Theme {
     foreach($i in $old){$i.Dispose()}
     $themeCache.key=$key
 }
-$panel=[Markup.XamlReader]::Parse([File]::ReadAllText("$root\Lista.xaml"))
-$preview=[Markup.XamlReader]::Parse([File]::ReadAllText("$root\Podglad.xaml"))
-$rowMarkup=[File]::ReadAllText("$root\Plik.xaml")
-$menu=[Markup.XamlReader]::Parse([File]::ReadAllText("$root\Opcje.xaml"))
+$panel=[Markup.XamlReader]::Parse((Read-View 'Panel.xaml'))
+$preview=[Markup.XamlReader]::Parse((Read-View 'Preview.xaml'))
+$rowMarkup=Read-View 'File.xaml'
+$menu=[Markup.XamlReader]::Parse((Read-View 'Options.xaml'))
 $rows=$panel.FindName('Rows')
 $empty=$panel.FindName('Empty')
 $state=@{files=@{};fresh=@{};items=@();first=$true;until=[datetime]::MinValue;closed=[datetime]::MinValue;style=0;exit=$false;signature='';error=$false;next=[datetime]::MinValue;preview=![File]::Exists($hideFile)}
@@ -129,6 +170,7 @@ function Show-View($win) {
 function Show-Hint($item,$number) {
 
     $label=if($item.Active){'Pobieranie…'}else{'Pobieranie zakończone'}
+    if(!$polish){$label=if($item.Active){'Downloading…'}else{'Download complete'}}
     if($number -gt 1){$label+=" ($number)"}
 
     $preview.FindName('StatusIcon').Text=if($item.Active){[char]0xE896}else{[char]0xE930}
@@ -150,15 +192,19 @@ function Open-Item($entry,[bool]$reveal) {
             $info.FileName=$entry.Path;$info.UseShellExecute=$true;$info.Verb='open'
             [void][Diagnostics.Process]::Start($info)
         }
-    }catch{[void][System.Windows.MessageBox]::Show('Nie można otworzyć pliku lub folderu.','Pobrane na pasku')}
+    }catch{
+        $message=if($polish){'Nie można otworzyć pliku lub folderu.'}else{'Unable to open the file or folder.'}
+        [void][System.Windows.MessageBox]::Show($message,'Downloads Tray')
+    }
 }
 function Format-Details($entry){
     $size=[double]$entry.Size;$i=0
     while($size -ge 1024 -and $i -lt 4){$size/=1024;$i++}
     $text=$size.ToString('0.#')+' '+@('B','KB','MB','GB','TB')[$i]
-    if($entry.Active){return "Pobieranie  ·  $text"}
+    if($entry.Active){if(!$polish){return "Downloading  ·  $text"};return "Pobieranie  ·  $text"}
     $day=$entry.Time.ToLocalTime()
     $when=if($day.Date -eq [datetime]::Today){'dzisiaj, '+$day.ToString('HH:mm')}elseif($day.Date -eq [datetime]::Today.AddDays(-1)){'wczoraj, '+$day.ToString('HH:mm')}else{$day.ToString('d MMM yyyy')}
+    if(!$polish){$when=$when.Replace('dzisiaj, ','today, ').Replace('wczoraj, ','yesterday, ')}
     return "$text  ·  $when"
 }
 $gesture=@{button=$null;point=$null;dragging=$false}
@@ -167,7 +213,7 @@ $feedback=@{until=[datetime]::MinValue;message='';paths=''}
 function Update-Heading {
     $count=$selection.paths.Count
     $active=$count -and [datetime]::UtcNow -lt $feedback.until
-    $panel.FindName('Heading').Text=if($active){$feedback.message}elseif($count){"Zaznaczono $count"}else{'Pobrane'}
+    $panel.FindName('Heading').Text=if($active){$feedback.message}elseif($count -and !$polish){"$count selected"}elseif($count){"Zaznaczono $count"}else{Localize 'Pobrane'}
     $panel.FindName('CopyGlyph').Text=if($active -and $feedback.ok){[char]0xE73E}else{[char]0xE8C8}
     $visibility=if($count){'Visible'}else{'Collapsed'}
     $panel.FindName('CopySelection').Visibility=$visibility
@@ -178,7 +224,7 @@ function Update-Selection {
         $check=$row.FindName('Pick')
         $chosen=$selection.paths.ContainsKey($check.Tag.Path)
         $check.IsChecked=$chosen
-        $check.ToolTip=if($chosen){'Odznacz plik'}else{'Zaznacz plik'}
+        $check.ToolTip=if($chosen){Localize 'Odznacz plik'}else{Localize 'Zaznacz plik'}
         $row.FindName('Highlight').Visibility=if($chosen){'Visible'}else{'Collapsed'}
     }
     $paths=($selection.paths.Keys | Sort-Object) -join '|'
@@ -256,15 +302,15 @@ function Copy-SelectedFiles {
         $firstSelected=$state.items | Where-Object {$selection.paths.ContainsKey($_.Path)} | Select-Object -First 1
         $transfer=New-FileTransfer $firstSelected $false
         if(!$transfer){
-            $feedback.message='Brak pliku w folderze'
+            $feedback.message=if($polish){'Brak pliku w folderze'}else{'File no longer available'}
             $state.stamp=$null
         }else{
             Write-FileClipboard $transfer.Data
             $feedback.ok=$true
-            $feedback.message="Skopiowano $($selection.paths.Count)"
+            $feedback.message=if($polish){"Skopiowano $($selection.paths.Count)"}else{"Copied $($selection.paths.Count)"}
         }
     }catch{
-        $feedback.message='Nie udało się skopiować'
+        $feedback.message=if($polish){'Nie udało się skopiować'}else{'Could not copy files'}
     }
     $feedback.until=[datetime]::UtcNow.AddSeconds(1.7)
     Update-Heading
@@ -294,6 +340,7 @@ function Start-FileDrag($button,[bool]$move){
 }
 function Enable-FileDrag($button){
     $button.ToolTip=$button.Tag.Name+[Environment]::NewLine+'Ctrl + klik wybiera pliki. Shift + klik zaznacza zakres.'+[Environment]::NewLine+'Przeciągnij, aby skopiować. Shift + przeciągnięcie przenosi.'
+    if(!$polish){$button.ToolTip=$button.Tag.Name+[Environment]::NewLine+'Ctrl+click to select, Shift+click for a range.'+[Environment]::NewLine+'Drag to copy or Shift+drag to move.'}
     $button.Add_PreviewMouseLeftButtonDown({
         if(!$gesture.dragging){
             $gesture.point=$_.GetPosition($panel)
@@ -315,12 +362,15 @@ function Enable-FileDrag($button){
 function Update-List {
     $rows.Children.Clear()
     $empty.Visibility=if($state.error -or !$state.items.Count){'Visible'}else{'Collapsed'}
-    if($state.error){$empty.Text='Folder Pobrane jest niedostępny';Clear-FileSelection;return}
     $visible=@{}
     foreach($item in $state.items){if(!$item.Active){$visible[$item.Path]=$true}}
     foreach($path in @($selection.paths.Keys)){if(!$visible.ContainsKey($path)){$selection.paths.Remove($path)}}
     if($selection.anchor -and !$visible.ContainsKey($selection.anchor)){$selection.anchor=$null}
-    $empty.Text='Tu pojawią się pobrane pliki'
+    if($state.error){
+        $empty.Text=if($polish){'Folder Pobrane jest niedostępny'}else{'Downloads folder unavailable'}
+        Clear-FileSelection;return
+    }
+    $empty.Text=Localize 'Tu pojawią się pobrane pliki'
     foreach($entry in $state.items){
         $row=[Markup.XamlReader]::Parse($rowMarkup)
         $row.FindName('FileName').Text=$entry.Name
@@ -349,7 +399,7 @@ function Update-List {
         $pick.Tag=$entry
         if(!$entry.Active){
             Enable-FileDrag $btn
-            [System.Windows.Automation.AutomationProperties]::SetName($pick,'Zaznacz '+$entry.Name)
+            [System.Windows.Automation.AutomationProperties]::SetName($pick,((Localize 'Zaznacz plik')+' '+$entry.Name))
             $pick.Add_Click({Invoke-RowAction $this.Tag $true ([System.Windows.Input.Keyboard]::Modifiers)})
         }else{$pick.Visibility='Hidden'}
         $btn.Add_Click({Invoke-RowAction $this.Tag $false ([System.Windows.Input.Keyboard]::Modifiers)})
@@ -363,7 +413,8 @@ function Update-List {
 function Update-Icon {
     $value=if($state.active){2}elseif($state.fresh.Count){1}else{0}
     if($state.style -ne $value){$tray.Icon=$icons[$value];$state.style=$value}
-    $label=if($value -eq 2){"Pobieranie ($($state.active))"}elseif($value -eq 1){"Nowe pliki ($($state.fresh.Count))"}else{'Pobrane na pasku'}
+    $label=if($value -eq 2){"Pobieranie ($($state.active))"}elseif($value -eq 1){"Nowe pliki ($($state.fresh.Count))"}else{'Downloads Tray'}
+    if(!$polish){$label=$label.Replace('Pobieranie','Downloading').Replace('Nowe pliki','New files')}
     if($state.items.Count -gt 0){$label+=[Environment]::NewLine+$state.items[0].Name}
     if($label.Length -gt 62){$label=$label.Substring(0,61)+'…'}
     if($tray.Text -ne $label){$tray.Text=$label}
@@ -475,7 +526,8 @@ $timer=[DispatcherTimer]::new()
 $timer.Interval=[timespan]::FromMilliseconds(480)
 $timer.Add_Tick({
     try{
-        if($state.exit){
+        if($state.exit -or $stopSignal.WaitOne(0)){
+            $state.exit=$true
             $timer.Stop();[Dispatcher]::CurrentDispatcher.InvokeShutdown();return
         }
         if($gesture.dragging -or $gesture.button -or ($panel.IsVisible -and [System.Windows.Input.Mouse]::LeftButton -eq 'Pressed')){return}
@@ -498,6 +550,6 @@ try{
     $timer.Start()
     [Dispatcher]::Run()
 }finally{
-    $tray.Visible=$false;$tray.Dispose();$signal.Dispose()
+    $tray.Visible=$false;$tray.Dispose();$signal.Dispose();$stopSignal.Dispose()
     foreach($i in $icons){$i.Dispose()}
 }

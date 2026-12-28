@@ -3,7 +3,7 @@ using namespace System.Windows
 using namespace System.Windows.Forms
 using namespace System.Windows.Threading
 #requires -Version 7.2
-param([switch]$Render)
+param([switch]$Render,[ValidateSet('pl','en')][string]$Ui='en',[string]$AppPath)
 $ErrorActionPreference='Stop'
 $repository=Split-Path -Parent $PSScriptRoot
 $fixture=Join-Path ([Path]::GetTempPath()) ('PobraneTests-'+[guid]::NewGuid().ToString('N'))
@@ -14,7 +14,8 @@ try {
         $path=Join-Path $fixture $name
         [File]::WriteAllText($path,'test')
     }
-    . (Join-Path $repository 'app\Pobrane.ps1') -TestFolder $fixture
+    if(!$AppPath){$AppPath=Join-Path $repository 'app\DownloadsTray.ps1'}
+    . $AppPath -TestFolder $fixture -Language $Ui
     if($folder -ne $fixture -or !$test){throw 'Expected isolated test folder'}
     Update-Theme
     Read-Folder $true
@@ -24,7 +25,8 @@ try {
     function Assert-Picks([int]$count){
         $picked=@($rows.Children | Where-Object {$_.FindName('Pick').IsChecked})
         if($picked.Count -ne $count -or $selection.paths.Count -ne $count){throw "selected $($picked.Count) vs $count"}
-        if($count -and $panel.FindName('Heading').Text -ne "Zaznaczono $count"){throw 'heading'}
+        $heading=if($Ui -eq 'pl'){"Zaznaczono $count"}else{"$count selected"}
+        if($count -and $panel.FindName('Heading').Text -ne $heading){throw 'heading'}
         foreach($child in $picked){if($child.FindName('Highlight').Visibility -ne 'Visible'){throw 'highlight'}}
     }
     function Get-Control($item,$id){
@@ -67,7 +69,8 @@ try {
     Click-Control $copy
     if(($state.clipboard.GetFileDropList() -join '|') -cne ($want -join '|')){throw 'Wrong clipboard payload'}
     if([BitConverter]::ToInt32($state.clipboard.GetData('Preferred DropEffect').ToArray(),0) -ne 1){throw 'Clipboard must copy'}
-    if(!$feedback.ok -or $panel.FindName('Heading').Text -ne 'Skopiowano 3'){throw 'Missing confirmation'}
+    $confirmation=if($Ui -eq 'pl'){'Skopiowano 3'}else{'Copied 3'}
+    if(!$feedback.ok -or $panel.FindName('Heading').Text -ne $confirmation){throw 'Missing confirmation'}
     'PASS - clipboard payload, copy effect and feedback'
     foreach($move in $false,$true){
         $transfer=New-FileTransfer $done[2] $move
@@ -115,6 +118,7 @@ try {
 } finally {
     if($tray){$tray.Dispose()}
     if($signal){$signal.Dispose()}
+    if($stopSignal){$stopSignal.Dispose()}
     foreach($ico in $icons){$ico.Dispose()}
     foreach($name in $names){[File]::Delete((Join-Path $fixture $name))}
     [Directory]::Delete($fixture)
