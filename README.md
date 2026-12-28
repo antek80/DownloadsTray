@@ -1,0 +1,63 @@
+# Pobrane na pasku
+
+Szybki dostęp do ostatnich pobrań z paska zadań Windows 11. Kliknij strzałkę przy zegarze, zaznacz pliki i przeciągnij je do folderu lub załącz do wiadomości. Możesz też kliknąć ikonę kopiowania obok licznika i wkleić pliki przez **Ctrl+V**.
+
+![Panel Pobrane z trzema zaznaczonymi plikami i przyciskiem kopiowania](docs/panel.png)
+
+## Uruchomienie
+
+Aplikacja wymaga Windows 11 i [PowerShell 7.2 lub nowszego](https://github.com/PowerShell/PowerShell/releases) z poleceniem `pwsh`. Interfejs jest po polsku i korzysta z WPF, Windows Forms oraz systemowych ikon Segoe Fluent Icons.
+
+1. [Pobierz ZIP](https://github.com/antek80/PobraneNaPasku/archive/refs/heads/main.zip) i rozpakuj go w folderze, w którym chcesz zachować aplikację.
+2. Otwórz terminal w katalogu zawierającym ten plik README.
+3. Uruchom aplikację poniższym poleceniem.
+
+```powershell
+pwsh -NoProfile -STA -File .\app\Pobrane.ps1
+```
+
+Aby uruchomić ją w tle z PowerShell 7, użyj poniższego polecenia.
+
+```powershell
+Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile -STA -WindowStyle Hidden -File ".\app\Pobrane.ps1"'
+```
+
+Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzałkę pobierania obok zegara. W menu **…** możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie skryptu otwiera listę istniejącej instancji.
+
+## Obsługa
+
+| Czynność | Jak to zrobić |
+| --- | --- |
+| Otwórz plik | Kliknij nazwę, gdy nic nie jest zaznaczone. Dla niektórych typów, np. programów, otworzy się folder z zaznaczonym plikiem. |
+| Pokaż w Eksploratorze | Kliknij folder po prawej stronie wiersza. |
+| Zaznacz kilka plików | Użyj pól wyboru lub **Ctrl + klik**. Po pierwszym zaznaczeniu możesz klikać kolejne nazwy. |
+| Zaznacz zakres | Zaznacz pierwszy plik i kliknij ostatni z wciśniętym **Shift**. |
+| Zaznacz wszystkie widoczne gotowe pliki | **Ctrl+A** |
+| Skopiuj zaznaczone pliki | Ikona dwóch kartek lub **Ctrl+C**. Wklej w miejscu docelowym przez **Ctrl+V**. |
+| Przeciągnij grupę | Chwyć nazwę lub ikonę jednego z zaznaczonych plików. Domyślna operacja to kopiowanie. |
+| Przenieś do folderu | Przytrzymaj **Shift** przed rozpoczęciem przeciągania. Miejsce docelowe musi obsługiwać przenoszenie. |
+| Wyczyść wybór lub zamknij panel | **Esc** |
+
+## Jak działa
+
+Aplikacja lokalnie sprawdza systemowy folder Pobrane i pokazuje do ośmiu ostatnich plików. Widzi również pliki skopiowane do tego folderu. Pliki w innych lokalizacjach pozostają poza listą. Żółta kropka oznacza wykrycie pliku tymczasowego, np. `.crdownload` lub `.part`. Zielona sygnalizuje nowy gotowy plik. Rozpoznawanie pobierania zależy od sposobu zapisu używanego przez przeglądarkę.
+
+Program nie wymaga konta ani serwera. Korzysta z systemowego schowka po wybraniu kopiowania. Ustawienie podglądu zapisuje w pliku `app/bez-podgladu`, a ewentualny zapis błędu w `app/blad.txt`. Włączenie autostartu dodaje skrót bieżącego użytkownika do folderu Autostart.
+
+## Testy i rozwój
+
+```powershell
+pwsh -NoProfile -STA -File .\tests\Smoke.ps1
+```
+
+Testy korzystają z plików tymczasowych. Sprawdzają zaznaczanie, odświeżanie listy, format danych schowka i grupowanie plików do przeciągnięcia. Zastępują zapis do schowka i docelową operację przeciągania funkcjami testowymi. Opcja `-Render` odświeża zrzut w `docs/panel.png` na przykładowych danych.
+
+Logika znajduje się w [app/Pobrane.ps1](app/Pobrane.ps1), a widoki w plikach XAML w tym samym katalogu. Zgłoszenia błędów i pull requesty są mile widziane. Przed wysłaniem zrzutu ekranu lub logu usuń prywatne nazwy i ścieżki.
+
+## Usunięcie aplikacji
+
+Wyłącz **Uruchamiaj przy logowaniu**, wybierz **Zakończ** i usuń katalog aplikacji. Pliki w folderze Pobrane pozostaną na miejscu.
+
+## Licencja
+
+Cały kod projektu jest udostępniony na [licencji MIT](LICENSE).

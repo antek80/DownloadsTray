@@ -1,0 +1,9 @@
+/app/blad.txt
+/app/bez-podgladu
+*.lnk
+*.log
+*.tmp
+.vscode/
+.idea/
+Thumbs.db
+[Dd]esktop.ini

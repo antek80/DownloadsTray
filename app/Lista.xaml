@@ -1,0 +1,42 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Pobrane na pasku" Width="368" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" AllowsTransparency="True" Background="Transparent" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}" >
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="frame" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+     <ContentPresenter VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="frame" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="frame" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="frame" Property="Background" Value="{DynamicResource Pressed}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Border CornerRadius="8" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Background="{DynamicResource Surface}">
+  <StackPanel>
+   <DockPanel Margin="16,10,10,8">
+    <Button Name="More" DockPanel.Dock="Right" ToolTip="Opcje" Width="32" Height="32"><TextBlock HorizontalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE712;"/></Button>
+    <Button Name="ClearSelection" DockPanel.Dock="Right" Visibility="Collapsed" ToolTip="Wyczyść zaznaczenie (Esc)" Width="32" Height="32"><TextBlock HorizontalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="14" Text="&#xE711;"/></Button>
+    <Button Name="CopySelection" DockPanel.Dock="Right" Visibility="Collapsed" ToolTip="Kopiuj zaznaczone pliki (Ctrl+C)" AutomationProperties.Name="Kopiuj zaznaczone pliki" Width="32" Height="32">
+     <TextBlock Name="CopyGlyph" HorizontalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE8C8;"/>
+    </Button>
+    <TextBlock Name="Heading" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center">Pobrane</TextBlock>
+   </DockPanel>
+   <Border Height="1" Background="{DynamicResource Rule}"/>
+   <TextBlock Name="Empty" Foreground="{DynamicResource Muted}" Margin="16,26" FontSize="14">Tu pojawią się pobrane pliki</TextBlock>
+   <StackPanel Name="Rows" Margin="4,4"/>
+   <Border Background="{DynamicResource Footer}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7" Padding="12">
+    <Button Name="Folder" Height="32" Background="{DynamicResource ControlFill}" BorderBrush="{DynamicResource Outline}">
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+      <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center" Text="&#xE8B7;"/>
+      <TextBlock VerticalAlignment="Center">Otwórz folder Pobrane</TextBlock>
+     </StackPanel>
+    </Button>
+   </Border>
+  </StackPanel>
+ </Border>
+</Window>
