@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $compiler=Get-ChildItem -Path (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),(Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
-if(!$compiler){$compiler=Get-Command ISCC.exe -ErrorAction Stop | Get-Item -ErrorAction Stop}
+if(!$compiler){$compiler=Get-Item -LiteralPath (Get-Command ISCC.exe -ErrorAction Stop).Source}
 $build=Join-Path $root 'build'
 $runtime=Join-Path $build 'runtime'
 if(Test-Path $runtime){throw 'Use a clean checkout without build/runtime.'}
