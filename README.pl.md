@@ -8,7 +8,7 @@ Szybki dostęp do ostatnich pobrań z paska zadań Windows 11. Kliknij strzałk�
 
 ## Instalacja na Windows 11 x64
 
-**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.1/DownloadsTray-Setup-1.0.1-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. PowerShell jest już w pakiecie. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
+**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.2/DownloadsTray-Setup-1.0.2-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. PowerShell jest już w pakiecie. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
 
 Aby usunąć wersję z instalatora, otwórz **Ustawienia → Aplikacje → Zainstalowane aplikacje → Downloads Tray → Odinstaluj**.
 
@@ -38,7 +38,7 @@ Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzał
 | Czynność | Jak to zrobić |
 | --- | --- |
 | Zmień folder | W panelu naciśnij **Shift+F10** albo kliknij prawym przyciskiem ikonę przy zegarze i wybierz **Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślną listę. Ustawienia przeglądarki pozostają bez zmian. |
-| Sortuj listę (wersja ze źródeł) | Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek panelu i wybierz **Sortowanie**. Datę, nazwę, rozmiar i rozszerzenie można sortować w obu kierunkach. Trwające pobrania pozostają u góry. |
+| Sortuj listę | Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek panelu i wybierz **Sortowanie**. Datę, nazwę, rozmiar i rozszerzenie można sortować w obu kierunkach. Trwające pobrania pozostają u góry. |
 | Podejrzyj plik | Najedź na miniaturę, aby ją powiększyć. Kliknij oko lub zaznacz jeden plik i naciśnij **Spację**. Zamknij podgląd klawiszem **Esc**. |
 | Przenieś zaznaczone pliki do Kosza | Kliknij kosz lub naciśnij **Delete** i potwierdź listę. Funkcja obejmuje ukończone pliki na lokalnych dyskach stałych. Pomija łącza i pliki zastępcze w chmurze. |
 | Otwórz plik | Kliknij nazwę, gdy nic nie jest zaznaczone. Dla niektórych typów, np. programów, otworzy się folder z zaznaczonym plikiem. |
@@ -75,7 +75,7 @@ Wyłącz **Uruchamiaj przy logowaniu**, wybierz **Zakończ** i usuń katalog apl
 
 ## Podpis cyfrowy
 
-Wydanie 1.0.1 pozostaje niepodpisane. Przygotowujemy integrację z SignPath Foundation. [Zasady podpisywania kodu](CODE_SIGNING.md).
+Wydanie 1.0.2 pozostaje niepodpisane. Przygotowujemy integrację z SignPath Foundation. [Zasady podpisywania kodu](CODE_SIGNING.md).
 
 ## Licencja
 

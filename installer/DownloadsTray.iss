@@ -1,6 +1,6 @@
-﻿#define AppName "Downloads Tray"
+#define AppName "Downloads Tray"
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.0.2"
 #endif
 #define Pwsh "{app}\runtime\pwsh.exe"
 

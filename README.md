@@ -1,6 +1,6 @@
 # Downloads Tray
 
-[**Download the Windows 11 x64 installer**](https://github.com/antek80/DownloadsTray/releases/download/v1.0.1/DownloadsTray-Setup-1.0.1-x64.exe) · [Releases and checksums](https://github.com/antek80/DownloadsTray/releases) · [Po polsku](README.pl.md)
+[**Download the Windows 11 x64 installer**](https://github.com/antek80/DownloadsTray/releases/download/v1.0.2/DownloadsTray-Setup-1.0.2-x64.exe) · [Releases and checksums](https://github.com/antek80/DownloadsTray/releases) · [Po polsku](README.pl.md)
 
 Open recent downloads from a small arrow next to the Windows clock. Select files, copy them with **Ctrl+C** or drag the group into a folder, a chat or an email.
 
@@ -10,18 +10,18 @@ Open recent downloads from a small arrow next to the Windows clock. Select files
 
 ## Install
 
-1. Download **DownloadsTray-Setup-1.0.1-x64.exe** and run it on Windows 11 x64.
+1. Download **DownloadsTray-Setup-1.0.2-x64.exe** and run it on Windows 11 x64.
 2. Choose whether to start at sign-in. Setup installs for your account and includes its own PowerShell runtime.
 3. Launch **Downloads Tray** from Start. If Windows hides the arrow in the overflow menu, drag it next to the clock.
 
-The 1.0.1 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the status of the proposed SignPath Foundation integration. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
+The 1.0.2 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the status of the proposed SignPath Foundation integration. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
 
 ## Use
 
 | Action | How |
 | --- | --- |
 | Choose a folder | Right-click the tray icon or panel header, or press **Shift+F10** in the panel. Select **Choose folder…**. **Restore Downloads** returns to the default. This changes only the list, leaving browser settings alone. |
-| Sort the list (source version) | Right-click the tray icon or panel header, then choose **Sort by**. Sort by date, name, size or file extension in either direction. Active downloads stay at the top. |
+| Sort the list | Right-click the tray icon or panel header, then choose **Sort by**. Sort by date, name, size or file extension in either direction. Active downloads stay at the top. |
 | Preview a file | Hover over a thumbnail for a larger view. Click the eye or select one file and press **Space**. Press **Esc** to close. |
 | Recycle selected files | Click the trash icon or press **Delete** and confirm the list. Only completed files on local fixed drives are eligible. Links and cloud placeholders are excluded. |
 | Open a file | Click its name with nothing selected. Executables and some other types are shown in Explorer. |

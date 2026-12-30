@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status** — Downloads Tray 1.0.1 is unsigned. We are preparing to apply for free code signing through [SignPath.io](https://about.signpath.io/) with a certificate from the [SignPath Foundation](https://signpath.org/). The project has not been approved. No published release currently carries their signature.
+**Status** — Downloads Tray 1.0.2 is unsigned. We are preparing to apply for free code signing through [SignPath.io](https://about.signpath.io/) with a certificate from the [SignPath Foundation](https://signpath.org/). The project has not been approved. No published release currently carries their signature.
 
 ## People and review
 

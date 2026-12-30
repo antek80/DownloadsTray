@@ -1,5 +1,5 @@
 #requires -Version 7.2
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.1',[switch]$Signed)
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.2',[switch]$Signed)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true'){throw 'This install/uninstall test requires a disposable GitHub runner.'}
 $root=Split-Path -Parent $PSScriptRoot

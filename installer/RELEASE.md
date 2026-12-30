@@ -1,25 +1,25 @@
-**[Download Downloads Tray 1.0.1 for Windows 11 x64](https://github.com/antek80/DownloadsTray/releases/download/v1.0.1/DownloadsTray-Setup-1.0.1-x64.exe)**
+**[Download Downloads Tray 1.0.2 for Windows 11 x64](https://github.com/antek80/DownloadsTray/releases/download/v1.0.2/DownloadsTray-Setup-1.0.2-x64.exe)**
 
-### Choose a folder, preview files and recycle a selection
+### Choose how files are sorted
 
-- Right-click the tray icon or panel header (or press **Shift+F10**) and select **Choose folder…** to show recent files from a different folder. **Restore Downloads** switches back.
-- Hover over a thumbnail to enlarge it. Click the eye or press **Space** on one selected file to preview pictures, text, page one of a PDF, or a PPTX or DOCX preview. Office files without an embedded thumbnail use text from the first slide or document when available.
-- Select files on a local fixed drive, click the trash icon or press **Delete**, then confirm the list to move them to the Recycle Bin.
+Right-click the tray icon or panel header and choose **Sort by**. You can also press **Shift+F10** in the panel.
 
-### Faster access to downloads
+- Sort by date, name, size or file extension in either direction.
+- The panel picks up to eight files from the whole folder. Active downloads stay at the top.
+- Your choice is saved on this computer. The default is **Newest first**.
 
-- Reopening the panel reuses existing rows and shows the cached list immediately.
-- Windows file notifications pick up new downloads. During a transfer, the app updates the visible file size instead of rebuilding the panel.
-- The panel keeps track of selected files even as the list changes. Completed downloads can be copied or dragged from the same row.
+![Sort menu](https://raw.githubusercontent.com/antek80/DownloadsTray/v1.0.2/docs/sort-en.png)
 
-If you already use Downloads Tray, choose **Quit** from the tray menu before installing. The installer includes PowerShell 7.7.1 and supports English and Polish. **Unsigned installer** — Windows may warn or block installation. See the [code signing policy](https://github.com/antek80/DownloadsTray/blob/main/CODE_SIGNING.md) and the attached SHA256SUMS.txt.
+To update, choose **Quit** in the tray menu and run the EXE. The installer includes PowerShell 7.7.1. **This installer is unsigned.** Windows may warn or block installation. The SHA-256 checksum is attached.
 
-### Po polsku
+### Sortowanie plików
 
-- Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek panelu (albo naciśnij **Shift+F10**) i wybierz **Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślny widok.
-- Najedź na miniaturę, aby ją powiększyć. Kliknij oko lub zaznacz plik i naciśnij **Spację**. Zobaczysz obraz, tekst, pierwszą stronę PDF lub podgląd PPTX i DOCX. Gdy brakuje osadzonej miniatury, aplikacja spróbuje pokazać tekst z pierwszego slajdu lub początku dokumentu.
-- Zaznacz pliki na lokalnym dysku stałym, kliknij kosz lub naciśnij **Delete** i potwierdź przeniesienie do Kosza.
+Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek panelu i wybierz **Sortowanie**. W panelu możesz też nacisnąć **Shift+F10**.
 
-Panel otwiera się szybciej i wykrywa nowe pliki na podstawie powiadomień Windows. W trakcie pobierania aktualizuje rozmiar pliku bez przebudowywania całej listy. Zaznaczenie pozostaje przy wybranych plikach.
+- Sortuj według daty, nazwy, rozmiaru lub rozszerzenia w obu kierunkach.
+- Panel wybiera do ośmiu plików z całego folderu. Trwające pobrania zostają na górze.
+- Aplikacja zapamiętuje wybór na tym komputerze. Domyślnie pokazuje najnowsze pliki.
 
-Przed aktualizacją wybierz **Zakończ** w menu przy zegarze. Instalator dla Windows 11 x64 zawiera PowerShell 7.7.1. **Plik EXE jest niepodpisany** i Windows może go zablokować. Do wydania dołączono sumę SHA-256.
+![Menu sortowania](https://raw.githubusercontent.com/antek80/DownloadsTray/v1.0.2/docs/sort-pl.png)
+
+Przed aktualizacją wybierz **Zakończ** w menu przy zegarze i uruchom instalator EXE. **Instalator nie ma podpisu cyfrowego.** Windows może wyświetlić ostrzeżenie lub zablokować instalację. Do wydania dołączono sumę SHA-256.
