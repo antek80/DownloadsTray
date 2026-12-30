@@ -2,7 +2,7 @@
 
 ### Choose a folder, preview files and recycle a selection
 
-- Choose **… → Choose folder…** to show recent files from a different folder. **Restore Downloads** switches back.
+- Right-click the tray icon or panel header (or press **Shift+F10**) and select **Choose folder…** to show recent files from a different folder. **Restore Downloads** switches back.
 - Hover over a thumbnail to enlarge it. Click the eye or press **Space** on one selected file to preview pictures, text, page one of a PDF, or a PPTX or DOCX preview. Office files without an embedded thumbnail use text from the first slide or document when available.
 - Select files on a local fixed drive, click the trash icon or press **Delete**, then confirm the list to move them to the Recycle Bin.
 
@@ -16,7 +16,7 @@ If you already use Downloads Tray, choose **Quit** from the tray menu before ins
 
 ### Po polsku
 
-- W menu **…** wybierz **Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślny widok.
+- Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek panelu (albo naciśnij **Shift+F10**) i wybierz **Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślny widok.
 - Najedź na miniaturę, aby ją powiększyć. Kliknij oko lub zaznacz plik i naciśnij **Spację**. Zobaczysz obraz, tekst, pierwszą stronę PDF lub podgląd PPTX i DOCX. Gdy brakuje osadzonej miniatury, aplikacja spróbuje pokazać tekst z pierwszego slajdu lub początku dokumentu.
 - Zaznacz pliki na lokalnym dysku stałym, kliknij kosz lub naciśnij **Delete** i potwierdź przeniesienie do Kosza.
 

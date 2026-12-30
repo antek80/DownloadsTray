@@ -20,7 +20,7 @@ The 1.0.1 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) 
 
 | Action | How |
 | --- | --- |
-| Choose a folder | Use **… → Choose folder…**. **Restore Downloads** returns to the default. This changes only the list, leaving browser settings alone. |
+| Choose a folder | Right-click the tray icon or panel header, or press **Shift+F10** in the panel. Select **Choose folder…**. **Restore Downloads** returns to the default. This changes only the list, leaving browser settings alone. |
 | Preview a file | Hover over a thumbnail for a larger view. Click the eye or select one file and press **Space**. Press **Esc** to close. |
 | Recycle selected files | Click the trash icon or press **Delete** and confirm the list. Only completed files on local fixed drives are eligible. Links and cloud placeholders are excluded. |
 | Open a file | Click its name with nothing selected. Executables and some other types are shown in Explorer. |

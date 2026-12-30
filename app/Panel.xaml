@@ -18,8 +18,7 @@
  </Window.Resources>
  <Border CornerRadius="8" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Background="{DynamicResource Surface}">
   <StackPanel>
-   <DockPanel Margin="16,10,10,8">
-    <Button Name="More" DockPanel.Dock="Right" ToolTip="Opcje" Width="32" Height="32"><TextBlock HorizontalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE712;"/></Button>
+   <DockPanel Name="Header" Margin="16,10,10,8" MinHeight="32" Background="Transparent">
     <Button Name="ClearSelection" DockPanel.Dock="Right" Visibility="Collapsed" ToolTip="Wyczyść zaznaczenie (Esc)" Width="32" Height="32"><TextBlock HorizontalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="14" Text="&#xE711;"/></Button>
     <Button Name="CopySelection" DockPanel.Dock="Right" Visibility="Collapsed" ToolTip="Kopiuj zaznaczone pliki (Ctrl+C)" AutomationProperties.Name="Kopiuj zaznaczone pliki" Width="32" Height="32">
      <TextBlock Name="CopyGlyph" HorizontalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE8C8;"/>

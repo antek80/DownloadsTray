@@ -38,6 +38,7 @@ try {
     Update-Theme
     Read-Folder $true
     Initialize-Panel
+    if($panel.FindName('More') -or !$panel.FindName('Header')){throw 'Unexpected menu button'}
     $initialRow=$rows.Children[0]
     $done=@($state.items | Where-Object {!$_.Active})
     if($done.Count -ne 5 -or $rows.Children.Count -ne 6){throw 'fixture'}

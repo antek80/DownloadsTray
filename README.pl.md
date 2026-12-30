@@ -31,13 +31,13 @@ Aby uruchomić ją w tle z PowerShell 7, użyj poniższego polecenia.
 Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile -STA -WindowStyle Hidden -File ".\app\DownloadsTray.ps1"'
 ```
 
-Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzałkę pobierania obok zegara. W menu **…** możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie skryptu otwiera listę istniejącej instancji.
+Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzałkę pobierania obok zegara. Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek listy. W tym menu możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie skryptu otwiera listę istniejącej instancji.
 
 ## Obsługa
 
 | Czynność | Jak to zrobić |
 | --- | --- |
-| Zmień folder | Wybierz **… → Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślną listę. Ustawienia przeglądarki pozostają bez zmian. |
+| Zmień folder | W panelu naciśnij **Shift+F10** albo kliknij prawym przyciskiem ikonę przy zegarze i wybierz **Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślną listę. Ustawienia przeglądarki pozostają bez zmian. |
 | Podejrzyj plik | Najedź na miniaturę, aby ją powiększyć. Kliknij oko lub zaznacz jeden plik i naciśnij **Spację**. Zamknij podgląd klawiszem **Esc**. |
 | Przenieś zaznaczone pliki do Kosza | Kliknij kosz lub naciśnij **Delete** i potwierdź listę. Funkcja obejmuje ukończone pliki na lokalnych dyskach stałych. Pomija łącza i pliki zastępcze w chmurze. |
 | Otwórz plik | Kliknij nazwę, gdy nic nie jest zaznaczone. Dla niektórych typów, np. programów, otworzy się folder z zaznaczonym plikiem. |

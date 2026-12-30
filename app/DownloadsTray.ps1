@@ -884,7 +884,11 @@ $panel.FindName('Inspect').Add_Click({Show-SelectedPreview})
 $panel.FindName('ClearSelection').Add_Click({Clear-FileSelection})
 $panel.FindName('CopySelection').Add_Click({Copy-SelectedFiles})
 $panel.Add_PreviewKeyDown({
-    if($_.Key -eq 'Delete'){
+    $key=if($_.Key -eq 'System'){$_.SystemKey}else{$_.Key}
+    if($key -eq 'Apps' -or ($key -eq 'F10' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Shift')){
+        $_.Handled=$true
+        if(!$_.IsRepeat){Show-Options $true}
+    }elseif($_.Key -eq 'Delete'){
         $_.Handled=$true
         if(!$_.IsRepeat){Invoke-RecycleSelection}
     }elseif($_.Key -eq 'Space' -and !$_.IsRepeat){
@@ -905,9 +909,9 @@ $panel.Add_Closing({if(!$state.exit){$_.Cancel=$true;$panel.Hide()}})
 $preview.Add_Closing({if(!$state.exit){$_.Cancel=$true;$preview.Hide()}})
 $panel.FindName('Folder').Add_Click({Open-Item $null $true})
 $preview.Add_MouseLeftButtonUp({Show-Panel})
-function Show-Options {
+function Show-Options([bool]$keyboard=$false) {
     $preview.Hide()
-    $point=[System.Windows.Forms.Cursor]::Position
+    $point=if($keyboard){$panel.PointToScreen([System.Windows.Point]::new(32,40))}else{[System.Windows.Forms.Cursor]::Position}
     $menu.FindName('HintGlyph').Visibility=if($state.preview){'Visible'}else{'Hidden'}
     $menu.FindName('LoginGlyph').Visibility=if([File]::Exists($link)){'Visible'}else{'Hidden'}
     $panel.Hide()
@@ -920,6 +924,7 @@ function Show-Options {
     $menu.Top=[math]::Max($area.Top+8,[math]::Min($where.Y+4,$area.Bottom-$menu.ActualHeight-8))
     $menu.Opacity=1
     [void]$menu.Activate()
+    if($keyboard){[void]$menu.FindName('ChooseFolder').Focus()}
 }
 function Set-WatchedPath([string]$path){
     $path=[Path]::TrimEndingDirectorySeparator([Path]::GetFullPath($path))
@@ -983,7 +988,7 @@ $menu.FindName('Login').Add_Click({
     if(!$test){if([File]::Exists($link)){[File]::Delete($link)}else{Set-LoginShortcut}}
 })
 $menu.FindName('ExitApp').Add_Click({$menu.Hide();$state.exit=$true})
-$panel.FindName('More').Add_Click({Show-Options})
+$panel.FindName('Header').Add_PreviewMouseRightButtonUp({$_.Handled=$true;Show-Options})
 $clickTray={
     if($state.modal){return}
     if($_.Button -eq 'Right'){try{Show-Options}catch{Save-Failure $_};return}
