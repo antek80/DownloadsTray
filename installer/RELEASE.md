@@ -1,25 +1,17 @@
-**[Download Downloads Tray 1.0.2 for Windows 11 x64](https://github.com/antek80/DownloadsTray/releases/download/v1.0.2/DownloadsTray-Setup-1.0.2-x64.exe)**
+**[Download Downloads Tray 1.0.3 for Windows 11 x64](https://github.com/antek80/DownloadsTray/releases/download/v1.0.3/DownloadsTray-Setup-1.0.3-x64.exe)**
 
-### Choose how files are sorted
+### Scroll through the whole folder
 
-Right-click the tray icon or panel header and choose **Sort by**. You can also press **Shift+F10** in the panel.
+- Scroll past the first eight files with the mouse wheel or scrollbar. Use ↑, ↓, Page Up, Page Down, Home and End to navigate with the keyboard.
+- Select files from different parts of the list and drag or copy them together. The header counts all selected files, including those off screen. Review the list before confirming a move to the Recycle Bin.
+- All eight sorting options work across the folder. Changing the folder or sort order returns you to the top.
 
-- Sort by date, name, size or file extension in either direction.
-- The panel picks up to eight files from the whole folder. Active downloads stay at the top.
-- Your choice is saved on this computer. The default is **Newest first**.
+To update, choose **Quit** in the tray menu and run the EXE. **The installer is unsigned.** Windows may display a warning or block installation. See the attached SHA256SUMS.txt.
 
-![Sort menu](https://raw.githubusercontent.com/antek80/DownloadsTray/v1.0.2/docs/sort-en.png)
+### Przewijanie całego folderu
 
-To update, choose **Quit** in the tray menu and run the EXE. The installer includes PowerShell 7.7.1. **This installer is unsigned.** Windows may warn or block installation. The SHA-256 checksum is attached.
+- Przewijaj listę kółkiem myszy lub suwakiem, żeby dotrzeć do plików poza pierwszą ósemką. Działają też strzałki ↑ i ↓ oraz klawisze Page Up, Page Down, Home i End.
+- Zaznacz pliki w różnych miejscach listy, aby je razem przeciągnąć lub skopiować. Licznik w nagłówku uwzględnia też zaznaczenia poza ekranem. Przed przeniesieniem do Kosza możesz sprawdzić pełną listę.
+- Wszystkie osiem opcji sortowania obejmuje cały folder. Po zmianie folderu lub kolejności lista wraca na początek.
 
-### Sortowanie plików
-
-Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek panelu i wybierz **Sortowanie**. W panelu możesz też nacisnąć **Shift+F10**.
-
-- Sortuj według daty, nazwy, rozmiaru lub rozszerzenia w obu kierunkach.
-- Panel wybiera do ośmiu plików z całego folderu. Trwające pobrania zostają na górze.
-- Aplikacja zapamiętuje wybór na tym komputerze. Domyślnie pokazuje najnowsze pliki.
-
-![Menu sortowania](https://raw.githubusercontent.com/antek80/DownloadsTray/v1.0.2/docs/sort-pl.png)
-
-Przed aktualizacją wybierz **Zakończ** w menu przy zegarze i uruchom instalator EXE. **Instalator nie ma podpisu cyfrowego.** Windows może wyświetlić ostrzeżenie lub zablokować instalację. Do wydania dołączono sumę SHA-256.
+Przed aktualizacją wybierz **Zakończ** w menu przy zegarze i uruchom plik EXE. **Instalator nie ma podpisu cyfrowego.** Windows może wyświetlić ostrzeżenie lub zablokować instalację. Do wydania dołączono sumę SHA-256.
