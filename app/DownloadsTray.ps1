@@ -27,6 +27,16 @@ $en=@{
     'Tu pojawią się pobrane pliki'='Your downloads will appear here'
     'Pobrane'='Downloads'
     'Opcje'='Options'
+    'Wybierz folder…'='Choose folder…'
+    'Przywróć Pobrane'='Restore Downloads'
+    'Przenieś do Kosza'='Move to Recycle Bin'
+    'Podgląd pliku'='File preview'
+    'Spacja'='Space'
+    'Otwórz folder'='Open folder'
+    'Ostatnie pliki'='Recent files'
+    'Zamknij'='Close'
+    'Anuluj'='Cancel'
+    'Otwórz plik'='Open file'
 }
 function Read-View([string]$name){
     $markup=[File]::ReadAllText((Join-Path $root $name))
@@ -71,10 +81,21 @@ $signal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::Auto
 if(!$first) {if(!$Login){[void]$signal.Set()};exit 0}
 $stopSignal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,$stopName)
 Add-Type -AssemblyName System.Windows.Forms,PresentationFramework,PresentationCore,WindowsBase,System.Drawing
-$folder=if($test){[Path]::GetFullPath($TestFolder)}else{
+$downloads=if($test){[Path]::GetFullPath($TestFolder)}else{
     $key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders')
     try{$key.GetValue('{374DE290-123F-4565-9164-39C4925E467B}',(Join-Path $env:USERPROFILE 'Downloads'))}finally{$key.Close()}
 }
+$configFile=if($test){Join-Path $downloads '.folder-test'}else{Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'DownloadsTray\folder.txt'}
+function Get-WatchedPath {
+    try{
+        if([File]::Exists($configFile)){
+            $saved=[File]::ReadAllText($configFile)
+            if([Path]::IsPathFullyQualified($saved)){return [Path]::GetFullPath($saved)}
+        }
+    }catch{Save-Failure $_}
+    return $downloads
+}
+$folder=Get-WatchedPath
 $hideFile=Join-Path $root 'bez-podgladu'
 function New-TrayGlyph([string]$ink,[string]$badge,[string]$rim,[int]$pixels=32) {
     $bmp=[Drawing.Bitmap]::new($pixels,$pixels)
@@ -140,7 +161,7 @@ function Update-Theme {
     foreach($name in $colors.Keys){
         $brush=[Media.BrushConverter]::new().ConvertFromString($colors[$name])
         $brush.Freeze()
-        foreach($window in $panel,$preview,$menu){$window.Resources[$name]=$brush}
+        foreach($window in $panel,$preview,$menu,$viewer){$window.Resources[$name]=$brush}
     }
     $old=$script:icons
     $script:icons=@((New-TrayGlyph $ink '' $rim);(New-TrayGlyph $ink $ready $rim);(New-TrayGlyph $ink $busy $rim))
@@ -152,9 +173,24 @@ $panel=[Markup.XamlReader]::Parse((Read-View 'Panel.xaml'))
 $preview=[Markup.XamlReader]::Parse((Read-View 'Preview.xaml'))
 $rowMarkup=Read-View 'File.xaml'
 $menu=[Markup.XamlReader]::Parse((Read-View 'Options.xaml'))
+$viewer=[Markup.XamlReader]::Parse((Read-View 'Viewer.xaml'))
+$viewer.Resources[[System.Windows.Controls.Button]]=$panel.Resources[[System.Windows.Controls.Button]]
 $rows=$panel.FindName('Rows')
 $empty=$panel.FindName('Empty')
 $state=@{files=$null;fresh=@{};items=@();first=$true;until=[datetime]::MinValue;closed=[datetime]::MinValue;style=0;exit=$false;error=$false;next=[datetime]::MinValue;preview=![File]::Exists($hideFile);dirty=$true}
+function Update-FolderLabels {
+    $custom=$folder -ne $downloads
+    $state.title=if($custom){[DirectoryInfo]::new($folder).Name}else{Localize 'Pobrane'}
+    $openText=if($custom){Localize 'Otwórz folder'}else{Localize 'Otwórz folder Pobrane'}
+    $panel.FindName('FolderText').Text=$openText
+    $panel.FindName('Heading').ToolTip=$folder
+    $panel.FindName('Folder').ToolTip=$folder
+    $menu.FindName('OpenFolderText').Text=$openText
+    $menu.FindName('OpenFolder').ToolTip=$folder
+    $menu.FindName('RecentText').Text=if($custom){Localize 'Ostatnie pliki'}else{Localize 'Ostatnio pobrane'}
+    $menu.FindName('ResetFolder').Visibility=if($custom){'Visible'}else{'Collapsed'}
+}
+Update-FolderLabels
 function Set-Position($win) {
     $area=[SystemParameters]::WorkArea
     $win.Left=$area.Right-$win.Width-12
@@ -171,12 +207,14 @@ function Show-Hint($item,$number) {
 
     $label=if($item.Active){'Pobieranie…'}else{'Pobieranie zakończone'}
     if(!$polish){$label=if($item.Active){'Downloading…'}else{'Download complete'}}
+    if(!$item.Active -and $folder -ne $downloads){$label=if($polish){'Nowy plik'}else{'New file'}}
     if($number -gt 1){$label+=" ($number)"}
 
     $preview.FindName('StatusIcon').Text=if($item.Active){[char]0xE896}else{[char]0xE930}
     $preview.FindName('State').Text=$label
 
     $preview.FindName('Item').Text=$item.Name
+    Request-Thumbnail $item $preview.FindName('Thumbnail') $preview.FindName('StatusIcon') $null
     Show-View $preview
     $state.until=[datetime]::UtcNow.AddSeconds(4)
 }
@@ -213,10 +251,12 @@ $feedback=@{until=[datetime]::MinValue;message='';paths=''}
 function Update-Heading {
     $count=$selection.paths.Count
     $active=$count -and [datetime]::UtcNow -lt $feedback.until
-    $panel.FindName('Heading').Text=if($active){$feedback.message}elseif($count -and !$polish){"$count selected"}elseif($count){"Zaznaczono $count"}else{Localize 'Pobrane'}
+    $panel.FindName('Heading').Text=if($active){$feedback.message}elseif($count -and !$polish){"$count selected"}elseif($count){"Zaznaczono $count"}else{$state.title}
     $panel.FindName('CopyGlyph').Text=if($active -and $feedback.ok){[char]0xE73E}else{[char]0xE8C8}
     $visibility=if($count){'Visible'}else{'Collapsed'}
     $panel.FindName('CopySelection').Visibility=$visibility
+    $panel.FindName('Trash').Visibility=$visibility
+    $panel.FindName('Inspect').Visibility=if($count -eq 1){'Visible'}else{'Collapsed'}
     $panel.FindName('ClearSelection').Visibility=$visibility
 }
 function Update-Selection {
@@ -365,13 +405,144 @@ $dragTip=if($polish){
 }else{
     'Ctrl+click to select, Shift+click for a range.'+[Environment]::NewLine+'Drag to copy or Shift+drag to move.'
 }
+# Shared by the viewer and the background thumbnail worker.
+$photoReader={
+    param([string]$path,[int]$limit,[string]$helper)
+    $ErrorActionPreference='Stop'
+    if($path -match '\.(pdf|pptx|docx)$'){
+        $process=[System.Diagnostics.Process]::new()
+        $process.StartInfo.FileName=$helper
+        $process.StartInfo.UseShellExecute=$false
+        $process.StartInfo.CreateNoWindow=$true
+        $process.StartInfo.RedirectStandardOutput=$true
+        $process.StartInfo.ArgumentList.Add($path)
+        $stream=[System.IO.MemoryStream]::new()
+        try{
+            [void]$process.Start()
+            $copy=$process.StandardOutput.BaseStream.CopyToAsync($stream)
+            if(!$process.WaitForExit(6000)){$process.Kill();throw 'Document timeout'}
+            $copy.GetAwaiter().GetResult() | Out-Null
+            if($process.ExitCode -or !$stream.Length){throw 'No document preview'}
+            $stream.Position=0
+            $limit=1200
+        }catch{$stream.Dispose();throw}
+        finally{$process.Dispose()}
+    }else{
+        $stream=[System.IO.File]::Open($path,'Open','Read','ReadWrite,Delete')
+    }
+    try{
+        if($stream.Length -gt 64MB){throw 'Image too large'}
+        $decoder=[System.Windows.Media.Imaging.BitmapDecoder]::Create($stream,'DelayCreation','None')
+        $frame=$decoder.Frames[0]
+        $w=$frame.PixelWidth
+        $h=$frame.PixelHeight
+        if($w -le 0 -or $h -le 0 -or [long]$w*$h -gt 80000000){throw 'Unsupported dimensions'}
+        $rotation=0
+        try{
+            $orientation=$frame.Metadata.GetQuery('/app1/ifd/{ushort=274}')
+            $rotation=switch($orientation){3{180} 6{90} 8{270} default{0}}
+        }catch{}
+        $stream.Position=0
+        $image=[System.Windows.Media.Imaging.BitmapImage]::new()
+        $image.BeginInit()
+        $image.Rotation="Rotate$rotation"
+        $image.CacheOption='OnLoad'
+        $image.StreamSource=$stream
+        if($w -ge $h -and $w -gt $limit){$image.DecodePixelWidth=$limit}
+        elseif($h -gt $limit){$image.DecodePixelHeight=$limit}
+        $image.EndInit()
+        $image.Freeze()
+    }finally{$stream.Dispose()}
+    return $image
+}
+$photoPattern='\.(jpe?g|png|gif|bmp|webp|tiff?|heic|avif)$'
+$documentPattern='\.(pdf|pptx|docx)$'
+$documentHelper=Join-Path $root 'DocumentPreview.exe'
+$photos=@{queue=@{};cache=[ordered]@{};worker=$null;job=$null;current=$null}
+$photoTimer=[DispatcherTimer]::new([DispatcherPriority]::Background)
+$photoTimer.Interval=[timespan]::FromMilliseconds(25)
+function Set-Thumbnail($target,$image){
+    if($target.box.Tag -cne $target.key){return}
+    if($target.box -eq $viewer){
+        if(!$image){
+            $viewer.FindName('InfoText').Text=if($polish){'Podgląd niedostępny.'}else{'Preview unavailable.'}
+            return
+        }
+        $viewer.FindName('Picture').Source=$image
+        $viewer.FindName('Picture').Visibility='Visible'
+        $viewer.FindName('Info').Visibility='Collapsed'
+        return
+    }
+    if(!$image){return}
+    $brush=[Media.ImageBrush]::new($image)
+    $brush.Stretch=if($target.path -match $documentPattern){'Uniform'}else{'UniformToFill'}
+    $target.box.Background=$brush
+    $target.box.Visibility='Visible'
+    $target.icon.Visibility='Collapsed'
+    if($target.row){
+        $tip=$target.row.Resources['PhotoTip']
+        $tip.PlacementTarget=$target.row.Tag.FileBtn
+        $tip.Content=$image
+        $target.row.Tag.FileBtn.ToolTip=$tip
+    }
+}
+function Request-Thumbnail($entry,$box,$icon,$row){
+    $photos.queue.Remove($box)
+    if($box -ne $viewer){
+        $box.Tag=$null
+        $box.Visibility='Collapsed'
+        $box.Background=$null
+        $icon.Visibility='Visible'
+        if($row){$row.Resources['PhotoTip'].Content=$null}
+        # Avoid automatically hydrating cloud files, following links or accessing UNC shares.
+        if($entry.Active -or ($entry.Name -notmatch $photoPattern -and $entry.Name -notmatch $documentPattern) -or
+           $entry.Size -gt 64MB -or $entry.Path.StartsWith('\\') -or ($entry.Attributes -band 0x441400)){return}
+    }
+    $key="$($entry.Path)|$($entry.Created.Ticks)|$($entry.Modified.Ticks)|$($entry.Size)"
+    $box.Tag=$key
+    $target=@{box=$box;icon=$icon;row=$row;key=$key;path=$entry.Path}
+    if($photos.cache.Contains($key)){Set-Thumbnail $target $photos.cache[$key];return}
+    $photos.queue[$box]=$target
+    $photoTimer.Start()
+}
+function Update-Thumbnails {
+    if($photos.job){
+        if(!$photos.job.IsCompleted){return}
+        $target=$photos.current
+        $image=$null
+        try{$image=($photos.worker.EndInvoke($photos.job))[0]}catch{}
+        finally{$photos.worker.Dispose();$photos.worker=$null}
+        $photos.job=$photos.current=$null
+        if($target.box.Tag -ceq $target.key){
+            if($image){
+                if($photos.cache.Count -ge 10){$photos.cache.RemoveAt(0)}
+                $photos.cache[$target.key]=$image
+            }
+            Set-Thumbnail $target $image
+        }
+    }
+    if(!$photos.queue.Count){$photoTimer.Stop();return}
+    $target=if($photos.queue.ContainsKey($viewer)){$photos.queue[$viewer]}else{@($photos.queue.Values)[0]}
+    $photos.queue.Remove($target.box)
+    if($photos.cache.Contains($target.key)){Set-Thumbnail $target $photos.cache[$target.key];return}
+    if(!$photos.runspace){
+        $photos.runspace=[runspacefactory]::CreateRunspace()
+        $photos.runspace.Open()
+    }
+    $photos.worker=[powershell]::Create()
+    $photos.worker.Runspace=$photos.runspace
+    [void]$photos.worker.AddScript($photoReader.ToString(),$true).AddArgument($target.path).AddArgument(640).AddArgument($documentHelper)
+    $photos.current=$target
+    $photos.job=$photos.worker.BeginInvoke()
+}
+$photoTimer.Add_Tick({try{Update-Thumbnails}catch{$photoTimer.Stop();Save-Failure $_}})
 # The panel shows at most eight rows. Bind events once per slot and keep
 # the current file on the control, never in a closure from an earlier scan.
 $slots=[Collections.Generic.List[object]]::new(8)
 function New-FileRow {
     $row=[Markup.XamlReader]::Parse($rowMarkup)
     $ui=@{Selected=$null;Day=$null}
-    foreach($part in 'FileName','Ext','Meta','FileBtn','Pick','SelectBtn','Highlight'){
+    foreach($part in 'FileName','Ext','Thumbnail','Meta','FileBtn','Pick','LookBtn','SelectBtn','Highlight'){
         $ui[$part]=$row.FindName($part)
     }
     $row.Tag=$ui
@@ -379,6 +550,7 @@ function New-FileRow {
     $ui.Pick.Add_Click({Invoke-RowAction $this.Tag $true ([System.Windows.Input.Keyboard]::Modifiers)})
     $ui.FileBtn.Add_Click({Invoke-RowAction $this.Tag $false ([System.Windows.Input.Keyboard]::Modifiers)})
     $ui.SelectBtn.Add_Click({Open-Item $this.Tag $true})
+    $ui.LookBtn.Add_Click({Show-FilePreview $this.Tag})
     return $row
 }
 function Update-List {
@@ -391,10 +563,10 @@ function Update-List {
     if($selection.anchor -and !$visible.ContainsKey($selection.anchor)){$selection.anchor=$null}
     if($state.error){
         $rows.Children.Clear()
-        $empty.Text=if($polish){'Folder Pobrane jest niedostępny'}else{'Downloads folder unavailable'}
+        $empty.Text=if($polish){'Folder jest niedostępny'}else{'Folder unavailable'}
         Clear-FileSelection;return
     }
-    $empty.Text=Localize 'Tu pojawią się pobrane pliki'
+    $empty.Text=if($folder -eq $downloads){Localize 'Tu pojawią się pobrane pliki'}elseif($polish){'Brak plików w tym folderze'}else{'No files in this folder'}
     $count=$state.items.Count
     while($rows.Children.Count -gt $count){$rows.Children.RemoveAt($rows.Children.Count-1)}
     for($i=0;$i -lt $count;$i++){
@@ -405,12 +577,13 @@ function Update-List {
         $ui=$row.Tag
         $btn=$ui.FileBtn
         $previous=$btn.Tag
-        $same=$previous -and $previous.Path -ceq $entry.Path
+        $same=$previous -and $previous.Path -ceq $entry.Path -and $previous.Created -eq $entry.Created -and
+            ($entry.Active -or ($entry.Modified -eq $previous.Modified -and $entry.Size -eq $previous.Size -and $entry.Attributes -eq $previous.Attributes))
         if(!$same -or $entry.Size -ne $previous.Size -or $entry.Time -ne $previous.Time -or $ui.Day -ne $state.day){
             $ui.Meta.Text=Format-Details $entry
             $ui.Day=$state.day
         }
-        $btn.Tag=$ui.Pick.Tag=$ui.SelectBtn.Tag=$entry
+        $btn.Tag=$ui.Pick.Tag=$ui.SelectBtn.Tag=$ui.LookBtn.Tag=$entry
         if($same){continue}
         $ui.FileName.Text=$entry.Name
         $ext=[Path]::GetExtension($entry.Name).TrimStart('.').ToUpperInvariant()
@@ -431,15 +604,18 @@ function Update-List {
             $mark.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Accent')
             $ui.Meta.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Accent')
             $pick.Visibility='Hidden'
+            $ui.LookBtn.Visibility='Hidden'
             $btn.ToolTip=$entry.Name
         }else{
             $mark.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'IconInk')
             $ui.Meta.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Muted')
             $pick.Visibility='Visible'
+            $ui.LookBtn.Visibility='Visible'
             $btn.ToolTip=$entry.Name+[Environment]::NewLine+$dragTip
             [System.Windows.Automation.AutomationProperties]::SetName($pick,((Localize 'Zaznacz plik')+' '+$entry.Name))
         }
         $mark.Text=[char]$glyph
+        Request-Thumbnail $entry $ui.Thumbnail $mark $row
     }
     Update-Selection
     if($panel.IsVisible){$panel.UpdateLayout();Set-Position $panel}
@@ -457,7 +633,7 @@ $partialSuffix=[regex]::new('\.(crdownload|opdownload|download|part|partial)$','
 function New-DownloadItem([FileInfo]$file){
     $name=$partialSuffix.Replace($file.Name,'')
     $time=if($file.LastWriteTimeUtc -gt $file.CreationTimeUtc){$file.LastWriteTimeUtc}else{$file.CreationTimeUtc}
-    [pscustomobject]@{Path=$file.FullName;Name=$name;Active=$name -ne $file.Name;Time=$time;Size=$file.Length}
+    [pscustomobject]@{Path=$file.FullName;Name=$name;Active=$name -ne $file.Name;Time=$time;Size=$file.Length;Created=$file.CreationTimeUtc;Modified=$file.LastWriteTimeUtc;Attributes=$file.Attributes}
 }
 function Update-ProgressRows {
     for($i=0;$i -lt $state.items.Count;$i++){
@@ -527,6 +703,167 @@ function Initialize-Panel {
     $content.Measure([System.Windows.Size]::new($panel.Width,[double]::PositiveInfinity))
     $content.Arrange([System.Windows.Rect]::new($content.DesiredSize))
 }
+function Test-CurrentFile($entry){
+    if(!$entry -or $entry.Active){return $false}
+    $file=[FileInfo]::new($entry.Path)
+    return ($file.Exists -and $file.DirectoryName -eq $folder -and $file.CreationTimeUtc -eq $entry.Created)
+}
+function New-RecycleDialog($batch){
+    $dialog=[Markup.XamlReader]::Parse((Read-View 'Confirm.xaml'))
+    $dialog.Owner=$panel
+    foreach($key in $panel.Resources.Keys){
+        if($key -is [string]){$dialog.Resources[$key]=$panel.Resources[$key]}
+    }
+    $n=$batch.Count
+    $question=if($polish){
+        $what=if($n -eq 1){'plik'}elseif($n -le 4){"$n pliki"}else{"$n plików"}
+        "Przenieść $what do Kosza?"
+    }elseif($n -eq 1){'Move this file to the Recycle Bin?'}else{"Move $n files to the Recycle Bin?"}
+    $dialog.FindName('Question').Text=$question
+    $dialog.FindName('Location').Text=$folder
+    $dialog.FindName('Location').ToolTip=$folder
+    foreach($entry in $batch){
+        $glyph=[string][char]0xE7C3
+        $picture=$null
+        foreach($row in $rows.Children){
+            $ui=$row.Tag
+            if($ui.FileBtn.Tag.Path -cne $entry.Path){continue}
+            $picture=$ui.Thumbnail.Background
+            $glyph=if($picture){''}else{$ui.Ext.Text}
+            break
+        }
+        [void]$dialog.FindName('Batch').Items.Add([pscustomobject]@{
+            Name=$entry.Name;Details=(Format-Details $entry);Picture=$picture;Glyph=$glyph
+        })
+    }
+    $dialog.Add_ContentRendered({[void]$this.FindName('Cancel').Focus()})
+    $dialog.FindName('Cancel').Add_Click({[System.Windows.Window]::GetWindow($this).DialogResult=$false})
+    $dialog.FindName('Recycle').Add_Click({[System.Windows.Window]::GetWindow($this).DialogResult=$true})
+    return $dialog
+}
+function Confirm-Recycle($batch){
+    $dialog=New-RecycleDialog $batch
+    return $dialog.ShowDialog() -eq $true
+}
+function Move-FileToBin([string]$path){
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($path,
+        [Microsoft.VisualBasic.FileIO.UIOption]::AllDialogs,
+        [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin,
+        [Microsoft.VisualBasic.FileIO.UICancelOption]::ThrowException)
+}
+function Invoke-RecycleSelection {
+    if($gesture.dragging -or $state.modal -or !$selection.paths.Count){return}
+    $batch=@(foreach($item in $state.items){
+        if(!$item.Active -and $selection.paths.ContainsKey($item.Path)){$item}
+    })
+    if(!$batch.Count -or $batch.Count -ne $selection.paths.Count){return}
+    $state.modal=$true
+    try {
+        $drive=[Path]::GetPathRoot($folder)
+        if($drive.StartsWith('\\') -or [DriveInfo]::new($drive).DriveType -ne 'Fixed'){
+            $msg=if($polish){'Kosz jest dostępny tylko dla lokalnych dysków stałych.'}else{'Recycling is available only on local fixed drives.'}
+            [void][System.Windows.MessageBox]::Show($panel,$msg,'Downloads Tray')
+            return
+        }
+        if(!(Confirm-Recycle $batch)){return}
+        foreach($file in $batch){
+            if(!(Test-CurrentFile $file)){throw 'File changed'}
+            if(([File]::GetAttributes($file.Path) -band [FileAttributes]::ReparsePoint) -ne 0){throw 'Link or cloud placeholder'}
+        }
+        foreach($file in $batch){
+            if(!(Test-CurrentFile $file)){throw 'File changed'}
+            Move-FileToBin $file.Path
+        }
+    }catch [OperationCanceledException]{
+        return
+    }catch{
+        $msg=if($polish){'Nie udało się przenieść wszystkich plików do Kosza. Sprawdź listę i folder.'}else{'Some files could not be recycled. Check the list and the folder.'}
+        [void][System.Windows.MessageBox]::Show($panel,$msg,'Downloads Tray')
+    }finally{
+        $state.modal=$false
+        Read-Folder $true
+        if($state.dirty){Update-List}
+    }
+}
+function Clear-Viewer {
+    $photos.queue.Remove($viewer)
+    $viewer.Tag=$null
+    $viewer.FindName('OpenFile').Tag=$null
+    $viewer.FindName('Picture').Source=$null
+    $viewer.FindName('Picture').Visibility='Collapsed'
+    $viewer.FindName('Document').Text=''
+    $viewer.FindName('Document').Visibility='Collapsed'
+    $viewer.FindName('Info').Visibility='Visible'
+}
+function Set-PreviewContent($entry){
+    Clear-Viewer
+    $viewer.FindName('OpenFile').Tag=$entry
+    $viewer.FindName('TitleText').Text=$entry.Name
+    $viewer.FindName('TitleText').ToolTip=$entry.Path
+    $viewer.FindName('Details').Text=Format-Details $entry
+    $viewer.FindName('InfoText').Text=if($polish){"Brak podglądu tego formatu."}else{"No preview available for this format."}
+    $ext=[Path]::GetExtension($entry.Path).ToLowerInvariant()
+    $viewer.FindName('OpenLabel').Text=if($ext -in '.txt','.pdf','.docx','.xlsx','.pptx','.odt','.ods','.odp','.csv','.jpg','.jpeg','.webp','.png','.gif','.bmp','.heic','.avif','.mp3','.wav','.mp4','.mov','.m4a','.mkv','.webm','.zip'){Localize 'Otwórz plik'}else{Localize 'Pokaż w folderze'}
+    try{
+        if($ext -match $documentPattern){
+            $viewer.FindName('InfoText').Text=if($polish){'Wczytywanie…'}else{'Loading…'}
+            Request-Thumbnail $entry $viewer $null $null
+            return
+        }elseif($ext -match $photoPattern){
+            $viewer.FindName('Picture').Source=& $photoReader $entry.Path 1600
+            $viewer.FindName('Picture').Visibility='Visible'
+        }elseif($ext -in '.txt','.md','.log','.csv','.tsv','.ini','.yaml','.yml','.json','.xml','.html','.htm','.css','.js','.ts','.ps1','.py','.cs','.sql','.svg','.toml','.srt'){
+            # Render as plain text only. Never execute scripts or resolve links.
+            $reader=[StreamReader]::new($entry.Path,[Text.Encoding]::UTF8,$true)
+            try{
+                $buf=[char[]]::new(32769)
+                $n=$reader.ReadBlock($buf,0,$buf.Length)
+                $value=[string]::new($buf,0,[math]::Min(32768,$n))
+                if($n -gt 32768){$value+=[Environment]::NewLine+'…'}
+            }finally{$reader.Dispose()}
+            $doc=$viewer.FindName('Document')
+            $doc.Text=$value
+            $doc.Visibility='Visible'
+            $doc.ScrollToHome()
+        }else{return}
+        $viewer.FindName('Info').Visibility='Collapsed'
+    }catch{
+        $viewer.FindName('InfoText').Text=if($polish){'Nie można wyświetlić podglądu.'}else{'Unable to display preview.'}
+    }
+}
+function Show-FilePreview($entry){
+    if($state.modal -or $gesture.dragging -or !(Test-CurrentFile $entry)){return}
+    $state.modal=$true
+    try{
+        Set-PreviewContent $entry
+        $viewer.Width=[math]::Min(720,[SystemParameters]::WorkArea.Width-24)
+        $viewer.Height=[math]::Min(520,[SystemParameters]::WorkArea.Height-24)
+        $viewer.Owner=$panel
+        [void]$viewer.ShowDialog()
+    }finally{
+        $state.modal=$false
+        Clear-Viewer
+        if($panel.IsVisible){[void]$panel.Activate()}
+    }
+}
+function Show-SelectedPreview {
+    foreach($row in $rows.Children){
+        $entry=$row.Tag.FileBtn.Tag
+        if($selection.paths.Count -eq 1 -and $selection.paths.ContainsKey($entry.Path)){Show-FilePreview $entry;return}
+        if(!$selection.paths.Count -and ($row.IsMouseOver -or $row.IsKeyboardFocusWithin)){Show-FilePreview $entry;return}
+    }
+}
+$viewer.FindName('TitleBar').Add_MouseLeftButtonDown({if(!$viewer.FindName('CloseViewer').IsMouseOver){$viewer.DragMove()}})
+$viewer.FindName('CloseViewer').Add_Click({$viewer.Hide()})
+$viewer.FindName('OpenFile').Add_Click({
+    $entry=$this.Tag
+    $viewer.Hide()
+    if(Test-CurrentFile $entry){Open-Item $entry $false}
+})
+$viewer.Add_Closing({if(!$state.exit){$_.Cancel=$true;$viewer.Hide()}})
+$viewer.Add_PreviewKeyDown({
+    if($_.Key -in 'Space','Escape'){$_.Handled=$true;if(!$_.IsRepeat){$viewer.Hide()}}
+})
 function Show-Panel {
     $menu.Hide()
     $preview.Hide()
@@ -541,11 +878,19 @@ function Show-Panel {
     }
     [void]$panel.Activate()
 }
-$panel.Add_Deactivated({$gesture.button=$null;$panel.Hide();$state.closed=[datetime]::UtcNow})
+$panel.Add_Deactivated({$gesture.button=$null;if(!$state.modal){$panel.Hide();$state.closed=[datetime]::UtcNow}})
+$panel.FindName('Trash').Add_Click({Invoke-RecycleSelection})
+$panel.FindName('Inspect').Add_Click({Show-SelectedPreview})
 $panel.FindName('ClearSelection').Add_Click({Clear-FileSelection})
 $panel.FindName('CopySelection').Add_Click({Copy-SelectedFiles})
 $panel.Add_PreviewKeyDown({
-    if($_.Key -eq 'Escape'){
+    if($_.Key -eq 'Delete'){
+        $_.Handled=$true
+        if(!$_.IsRepeat){Invoke-RecycleSelection}
+    }elseif($_.Key -eq 'Space' -and !$_.IsRepeat){
+        $_.Handled=$true
+        Show-SelectedPreview
+    }elseif($_.Key -eq 'Escape'){
         $_.Handled=$true
         if($selection.paths.Count){Clear-FileSelection}else{$panel.Hide()}
     }elseif($_.Key -eq 'C' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Control'){
@@ -576,6 +921,52 @@ function Show-Options {
     $menu.Opacity=1
     [void]$menu.Activate()
 }
+function Set-WatchedPath([string]$path){
+    $path=[Path]::TrimEndingDirectorySeparator([Path]::GetFullPath($path))
+    if($path -eq $folder){return}
+    if($path -eq $downloads){[File]::Delete($configFile)}
+    else{
+        $probe=[Directory]::EnumerateFiles($path).GetEnumerator()
+        try{[void]$probe.MoveNext()}finally{$probe.Dispose()}
+        [void][Directory]::CreateDirectory([Path]::GetDirectoryName($configFile))
+        [File]::WriteAllText($configFile,$path)
+    }
+    $refresh.Stop()
+    if($monitor.watcher){$monitor.watcher.Dispose();$monitor.watcher=$null}
+    $monitor.pending=$false
+    $script:folder=$path
+    $preview.Hide()
+    $selection.paths.Clear();$selection.anchor=$null;$feedback.until=[datetime]::MinValue
+    $state.items=@();$state.active=0;$state.fresh.Clear();$state.files=$null
+    $state.stamp=$null;$state.first=$true;$state.error=$false;$state.dirty=$true
+    Update-FolderLabels
+    if(!$test){Start-FolderMonitor}
+    Read-Folder $true
+    if($state.dirty){Update-List}
+    Update-Icon
+}
+function Choose-WatchedPath([bool]$reset){
+    $menu.Hide()
+    $state.modal=$true
+    try{
+        if($reset){Set-WatchedPath $downloads}
+        else{
+            $dialog=[FolderBrowserDialog]::new()
+            try{
+                $dialog.Description=Localize 'Wybierz folder…'
+                $dialog.UseDescriptionForTitle=$true
+                if([Directory]::Exists($folder)){$dialog.SelectedPath=$folder}
+                if($dialog.ShowDialog() -eq [DialogResult]::OK){Set-WatchedPath $dialog.SelectedPath}
+            }finally{$dialog.Dispose()}
+        }
+    }catch{
+        $message=if($polish){'Nie można otworzyć lub zapamiętać folderu.'}else{'Cannot open or save this folder.'}
+        [void][System.Windows.MessageBox]::Show($message,'Downloads Tray')
+    }finally{$state.modal=$false}
+    Show-Panel
+}
+$menu.FindName('ChooseFolder').Add_Click({Choose-WatchedPath $false})
+$menu.FindName('ResetFolder').Add_Click({Choose-WatchedPath $true})
 $menu.Add_Deactivated({$menu.Hide()})
 $menu.Add_PreviewKeyDown({if($_.Key -eq 'Escape'){$menu.Hide()}})
 $menu.Add_Closing({if(!$state.exit){$_.Cancel=$true;$menu.Hide()}})
@@ -594,6 +985,7 @@ $menu.FindName('Login').Add_Click({
 $menu.FindName('ExitApp').Add_Click({$menu.Hide();$state.exit=$true})
 $panel.FindName('More').Add_Click({Show-Options})
 $clickTray={
+    if($state.modal){return}
     if($_.Button -eq 'Right'){try{Show-Options}catch{Save-Failure $_};return}
     if($_.Button -eq 'Left' -and ([datetime]::UtcNow-$state.closed).TotalMilliseconds -gt 240){
         try{if($panel.IsVisible){$panel.Hide()}else{Show-Panel}}catch{Save-Failure $_}
@@ -610,7 +1002,7 @@ function Request-Refresh([bool]$changed=$false){
     if(!$refresh.IsEnabled){$refresh.Start()}
 }
 function Test-Interacting {
-    return ($gesture.dragging -or $gesture.button -or ($panel.IsVisible -and [System.Windows.Input.Mouse]::LeftButton -eq 'Pressed'))
+    return ($state.modal -or $gesture.dragging -or $gesture.button -or ($panel.IsVisible -and [System.Windows.Input.Mouse]::LeftButton -eq 'Pressed'))
 }
 $refresh.Add_Tick({
     if(Test-Interacting){return}
@@ -636,6 +1028,7 @@ function Start-FolderMonitor {
         $watch.Add_Renamed({Request-Refresh $true})
         $watch.Add_Deleted({Request-Refresh $true})
         $watch.Add_Error({
+            if($this -ne $monitor.watcher){return}
             if($monitor.watcher){$monitor.watcher.Dispose();$monitor.watcher=$null}
             Request-Refresh $true
         })
@@ -685,6 +1078,9 @@ try{
     })
     [Dispatcher]::Run()
 }finally{
+    $photoTimer.Stop()
+    if($photos.worker){$photos.worker.Dispose()}
+    if($photos.runspace){$photos.runspace.Dispose()}
     $refresh.Stop()
     if($monitor.watcher){$monitor.watcher.Dispose()}
     if($monitor.bridge){$monitor.bridge.Dispose()}

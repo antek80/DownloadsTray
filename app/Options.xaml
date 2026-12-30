@@ -21,13 +21,25 @@
    <Button Name="Recent" Height="34">
     <StackPanel Orientation="Horizontal">
      <TextBlock Name="RecentGlyph" FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE896;"/>
-     <TextBlock VerticalAlignment="Center">Ostatnio pobrane</TextBlock>
+     <TextBlock Name="RecentText" VerticalAlignment="Center">Ostatnio pobrane</TextBlock>
     </StackPanel>
    </Button>
    <Button Name="OpenFolder" Height="34">
     <StackPanel Orientation="Horizontal">
      <TextBlock Name="OpenFolderGlyph" FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE8B7;"/>
-     <TextBlock VerticalAlignment="Center">Otwórz folder Pobrane</TextBlock>
+     <TextBlock Name="OpenFolderText" VerticalAlignment="Center">Otwórz folder Pobrane</TextBlock>
+    </StackPanel>
+   </Button>
+   <Button Name="ChooseFolder" Height="34">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE838;"/>
+     <TextBlock VerticalAlignment="Center">Wybierz folder…</TextBlock>
+    </StackPanel>
+   </Button>
+   <Button Name="ResetFolder" Height="34">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE72C;"/>
+     <TextBlock VerticalAlignment="Center">Przywróć Pobrane</TextBlock>
     </StackPanel>
    </Button>
    <Border Height="1" Background="{DynamicResource Rule}" Margin="0,4"/>

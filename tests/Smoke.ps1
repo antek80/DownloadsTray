@@ -8,7 +8,9 @@ $ErrorActionPreference='Stop'
 $repository=Split-Path -Parent $PSScriptRoot
 $fixture=Join-Path ([Path]::GetTempPath()) ('PobraneTests-'+[guid]::NewGuid().ToString('N'))
 [void][Directory]::CreateDirectory($fixture)
-$names=@('Grafika.png','Plan podróży.pdf','Notatki ze spotkania.txt','Przykład.zip','Załącznik [1].txt','Raport.xlsx.crdownload')
+$alternate=Join-Path $fixture 'Próba [2]'
+[void][Directory]::CreateDirectory($alternate)
+$names=@('Grafika.png','Plan podróży.pdf','Prezentacja.pptx','Notatki.docx','Załącznik [1].pptx','Raport.xlsx.crdownload')
 try {
     foreach($name in $names){
         $path=Join-Path $fixture $name
@@ -17,6 +19,22 @@ try {
     if(!$AppPath){$AppPath=Join-Path $repository 'app\DownloadsTray.ps1'}
     . $AppPath -TestFolder $fixture -Language $Ui
     if($folder -ne $fixture -or !$test){throw 'Expected isolated test folder'}
+    # A generated landscape exercises downsampling without private photos or network access.
+    $canvas=[Drawing.Bitmap]::new(960,720)
+    $g=[Drawing.Graphics]::FromImage($canvas)
+    $sky=[Drawing.Drawing2D.LinearGradientBrush]::new($g.VisibleClipBounds,[Drawing.Color]::Coral,[Drawing.Color]::Moccasin,90.0)
+    try{
+        $g.FillRectangle($sky,0,0,960,720)
+        $g.FillEllipse([Drawing.Brushes]::Cornsilk,530,122,214,214)
+        $g.FillEllipse([Drawing.Brushes]::IndianRed,260,344,1050,760)
+        $g.FillEllipse([Drawing.Brushes]::DarkSlateBlue,-750,278,1450,900)
+        $g.FillEllipse([Drawing.Brushes]::MidnightBlue,-20,480,1560,760)
+        $canvas.Save((Join-Path $fixture 'Grafika.png'),[Drawing.Imaging.ImageFormat]::Png)
+    }finally{$g.Dispose();$canvas.Dispose();$sky.Dispose()}
+    & "$PSScriptRoot\DemoFiles.ps1" -Folder $fixture
+    for($i=0;$i -lt $names.Count;$i++){
+        [File]::SetLastWriteTimeUtc((Join-Path $fixture $names[$i]),[datetime]::UtcNow.AddSeconds($i+1))
+    }
     Update-Theme
     Read-Folder $true
     Initialize-Panel
@@ -47,6 +65,55 @@ try {
     Invoke-RowAction $done[4] $false 'Control'
     Assert-Picks 3
     if($state.testClick){throw 'opened when selected'}
+    $photo=$done | Where-Object Name -eq 'Grafika.png'
+    $thumb=Get-Control $photo Thumbnail
+    $clock=[Diagnostics.Stopwatch]::StartNew()
+    while($photoTimer.IsEnabled -and $clock.ElapsedMilliseconds -lt 16000){
+        [Dispatcher]::CurrentDispatcher.Invoke([Action]{},[DispatcherPriority]::ApplicationIdle)
+        Start-Sleep -Milliseconds 10
+    }
+    if($thumb.Visibility -ne 'Visible' -or $thumb.Background.ImageSource.PixelWidth -ne 640){throw "Missing thumbnail $($photos.worker.Streams.Error)"}
+    $tip=(Get-Control $photo FileBtn).ToolTip
+    $tip.Measure([System.Windows.Size]::new(500,500))
+    $tip.Arrange([System.Windows.Rect]::new($tip.DesiredSize))
+    if($tip.Content -ne $thumb.Background.ImageSource -or $tip.ActualWidth -lt 320){throw "Hover image $($tip.ActualWidth)"}
+    Request-Thumbnail $photo $preview.FindName('Thumbnail') $preview.FindName('StatusIcon') $null
+    if($preview.FindName('Thumbnail').Background.ImageSource -ne $tip.Content){throw 'Notification thumbnail'}
+    'PASS - thumbnail and hover preview'
+    $widths=@(640,960,1080,810,960)
+    foreach($i in 1..4){
+        $document=$done | Where-Object Name -eq $names[$i]
+        $source=(Get-Control $document Thumbnail).Background.ImageSource
+        if(!$source -or [math]::Abs($source.PixelWidth-$widths[$i]) -gt 1){throw "Wrong preview for $($document.Name) $($source.PixelWidth)"}
+        Set-PreviewContent $document
+        if($viewer.FindName('Picture').Source -ne $source){throw 'Cached preview mismatch'}
+        Clear-Viewer
+    }
+    'PASS - PDF, PPTX with and without thumbnail, DOCX'
+    # Exercise both modal results without passing any file to the shell.
+    foreach($action in 'Cancel','Recycle'){
+        $batch=if($action -eq 'Cancel'){@($photo)}else{$done[0,2,4]}
+        $dialog=New-RecycleDialog @($batch)
+        $dialog.FindName('Location').Text=if($Ui -eq 'pl'){'Pobrane'}else{'Downloads'}
+        $dialog.WindowStartupLocation='Manual'
+        $dialog.Left=-4400;$dialog.Top=-4400
+        $dialog.Opacity=0
+        if(!$dialog.FindName('Cancel').IsDefault -or $dialog.FindName('Batch').Items.Count -ne @($batch).Count){throw 'Confirmation dialog'}
+        $dialog.Add_ContentRendered({
+            $this.Opacity=1
+            if($Render -and $action -eq 'Recycle'){
+                $bmp=[Media.Imaging.RenderTargetBitmap]::new([int]$this.ActualWidth,[int]$this.ActualHeight,96,96,[Media.PixelFormats]::Pbgra32)
+                $bmp.Render($this)
+                $encoder=[Media.Imaging.PngBitmapEncoder]::new()
+                $encoder.Frames.Add([Media.Imaging.BitmapFrame]::Create($bmp))
+                $target=[File]::Create((Join-Path $repository 'docs\confirm.png'))
+                try{$encoder.Save($target)}finally{$target.Dispose()}
+            }
+            Click-Control ($this.FindName($action))
+        })
+        if($dialog.ShowDialog() -ne ($action -eq 'Recycle')){throw 'Wrong dialog result'}
+    }
+    'PASS - themed recycle dialog, cancel by default and explicit confirmation'
     if($Render){
         $panel.Left=-4400;$panel.Top=-4400;$panel.ShowActivated=$false;$panel.Show()
         $panel.UpdateLayout()
@@ -107,8 +174,8 @@ try {
     if((New-FileTransfer $done[2] $false).Data.GetFileDropList().Count -ne 5){throw 'all'}
     $partial=($state.items | Where-Object Active | Select-Object -First 1)
     if((Get-Control $partial Pick).Visibility -ne 'Hidden' -or (New-FileTransfer $partial $false)){throw 'partial'}
-    [File]::Delete((Join-Path $fixture 'Przykład.zip'))
-    $remaining=$done | Where-Object Name -ne 'Przykład.zip' | Select-Object -First 1
+    [File]::Delete((Join-Path $fixture 'Prezentacja.pptx'))
+    $remaining=$done | Where-Object Name -ne 'Prezentacja.pptx' | Select-Object -First 1
     if(New-FileTransfer $remaining $true){throw 'missing file'}
     $state.clipboard=$null
     Click-Control $copy
@@ -123,9 +190,9 @@ try {
     [File]::AppendAllText($partial.Path,'12345')
     Update-ProgressRows
     if($initialRow.FindName('Meta').Text -notmatch '9 B'){throw 'Progress label not updated'}
-    $finished=Join-Path $fixture 'Przykład.zip'
+    $finished=Join-Path $fixture 'Prezentacja.pptx'
     [File]::Move($partial.Path,$finished)
-    [File]::SetLastWriteTimeUtc($finished,[datetime]::UtcNow.AddSeconds(5))
+    [File]::SetLastWriteTimeUtc($finished,[datetime]::UtcNow.AddSeconds(15))
     Read-Folder $true
     Update-List
     if($rows.Children[0] -ne $initialRow -or $state.active){throw 'Unexpected partial row state'}
@@ -139,7 +206,44 @@ try {
     Click-Control ($initialRow.FindName('FileBtn'))
     if($state.testClick -ne $finished){throw 'Stale click handler'}
     'PASS - cached controls, progress and completed file actions'
+    $textFile=Join-Path $alternate 'test.txt'
+    $imageFile=Join-Path $alternate 'test.png'
+    [File]::WriteAllText($textFile,'Zażółć <b>safe</b>')
+    [File]::WriteAllBytes($imageFile,[Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='))
+    Select-VisibleFiles
+    Set-WatchedPath $alternate
+    Assert-Picks 0
+    if((Get-Control ($state.items | Where-Object Path -eq $textFile) Thumbnail).Visibility -ne 'Collapsed'){throw 'Stale image'}
+    if((Get-WatchedPath) -ne $alternate -or $state.items.Count -ne 2 -or $state.fresh.Count){throw 'Folder switch'}
+    if($panel.FindName('Heading').Text -ne 'Próba [2]' -or $menu.FindName('ResetFolder').Visibility -ne 'Visible'){throw 'Custom folder labels'}
+    $txt=$state.items | Where-Object Path -eq $textFile
+    $pic=$state.items | Where-Object Path -eq $imageFile
+    Set-PreviewContent $txt
+    if($viewer.FindName('Document').Text -cne 'Zażółć <b>safe</b>'){throw 'Plain text preview'}
+    Set-PreviewContent $pic
+    if(!$viewer.FindName('Picture').Source -or $viewer.FindName('Document').Text){throw 'Image preview'}
+    Clear-Viewer
+    $state.testMoves=@()
+    $state.testAllow=$false
+    function Confirm-Recycle($batch){$state.testAsked=$batch.Count;return $state.testAllow}
+    function Move-FileToBin($path){$state.testMoves+=$path}
+    Select-VisibleFiles
+    Click-Control ($panel.FindName('Trash'))
+    if($state.testAsked -ne 2 -or $state.testMoves.Count){throw 'Cancellation'}
+    $state.testAllow=$true
+    Click-Control ($panel.FindName('Trash'))
+    if($state.testMoves.Count -ne 2 -or $imageFile -notin $state.testMoves -or $textFile -notin $state.testMoves){throw 'Confirmed selection'}
+    Set-WatchedPath $fixture
+    Assert-Picks 0
+    if((Get-WatchedPath) -ne $fixture -or [File]::Exists($configFile) -or $state.items.Count -ne 5){throw 'Folder reset'}
+    'PASS - folder selection and reset, text and image previews, mock recycle confirmation and cancellation'
 } finally {
+    if($photoTimer){$photoTimer.Stop()}
+    if($photos.worker){$photos.worker.Dispose()}
+    if($photos.runspace){$photos.runspace.Dispose()}
+    foreach($name in 'test.txt','test.png'){[File]::Delete((Join-Path $alternate $name))}
+    [Directory]::Delete($alternate)
+    [File]::Delete((Join-Path $fixture '.folder-test'))
     if($tray){$tray.Dispose()}
     if($signal){$signal.Dispose()}
     if($stopSignal){$stopSignal.Dispose()}

@@ -47,6 +47,7 @@ Name: "startup"; Description: "{cm:StartAtLogin}"; Flags: unchecked
 
 [Files]
 Source: "..\app\DownloadsTray.ps1"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "..\app\DocumentPreview.exe"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\DownloadsTray.ico"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\*.xaml"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -63,6 +64,8 @@ Filename: "{#Pwsh}"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -F
 Filename: "{#Pwsh}"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -File ""{app}\app\DownloadsTray.ps1"" -ExitApp"; WorkingDir: "{app}\app"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "ExitDownloadsTray"
 
 [UninstallDelete]
+Type: files; Name: "{localappdata}\DownloadsTray\folder.txt"
+Type: dirifempty; Name: "{localappdata}\DownloadsTray"
 Type: files; Name: "{userstartup}\Downloads Tray.lnk"
 Type: files; Name: "{app}\app\bez-podgladu"
 Type: files; Name: "{app}\app\blad.txt"

@@ -17,6 +17,7 @@ if((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sha){throw 'Unexpected runtim
 $pwsh=Join-Path $runtime 'pwsh.exe'
 $sig=Get-AuthenticodeSignature $pwsh
 if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*'){throw 'Invalid PowerShell signature'}
+& "$PSScriptRoot\BuildPreview.ps1"
 foreach($locale in 'en','pl'){
     & $pwsh -NoLogo -NoProfile -STA -File "$root\tests\Smoke.ps1" -Ui $locale
     if($LASTEXITCODE){throw "Tests failed for $locale"}

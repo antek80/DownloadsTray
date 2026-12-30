@@ -4,6 +4,8 @@ Szybki dostęp do ostatnich pobrań z paska zadań Windows 11. Kliknij strzałk�
 
 ![Panel Pobrane z trzema zaznaczonymi plikami i przyciskiem kopiowania](docs/panel.png)
 
+![Potwierdzenie przeniesienia zaznaczonych plików do Kosza](docs/confirm.png)
+
 ## Instalacja na Windows 11 x64
 
 **[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.1/DownloadsTray-Setup-1.0.1-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. PowerShell jest już w pakiecie. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
@@ -16,9 +18,10 @@ Aplikacja wymaga Windows 11 i [PowerShell 7.2 lub nowszego](https://github.com/P
 
 1. [Pobierz ZIP](https://github.com/antek80/DownloadsTray/archive/refs/heads/main.zip) i rozpakuj go w folderze, w którym chcesz zachować aplikację.
 2. Otwórz terminal w katalogu zawierającym ten plik README.
-3. Uruchom aplikację poniższym poleceniem.
+3. Zbuduj moduł podglądu dokumentów systemowym kompilatorem .NET Framework i uruchom aplikację.
 
 ```powershell
+pwsh -NoProfile -File .\installer\BuildPreview.ps1
 pwsh -NoProfile -STA -File .\app\DownloadsTray.ps1
 ```
 
@@ -34,6 +37,9 @@ Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzał
 
 | Czynność | Jak to zrobić |
 | --- | --- |
+| Zmień folder | Wybierz **… → Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślną listę. Ustawienia przeglądarki pozostają bez zmian. |
+| Podejrzyj plik | Najedź na miniaturę, aby ją powiększyć. Kliknij oko lub zaznacz jeden plik i naciśnij **Spację**. Zamknij podgląd klawiszem **Esc**. |
+| Przenieś zaznaczone pliki do Kosza | Kliknij kosz lub naciśnij **Delete** i potwierdź listę. Funkcja obejmuje ukończone pliki na lokalnych dyskach stałych. Pomija łącza i pliki zastępcze w chmurze. |
 | Otwórz plik | Kliknij nazwę, gdy nic nie jest zaznaczone. Dla niektórych typów, np. programów, otworzy się folder z zaznaczonym plikiem. |
 | Pokaż w Eksploratorze | Kliknij folder po prawej stronie wiersza. |
 | Zaznacz kilka plików | Użyj pól wyboru lub **Ctrl + klik**. Po pierwszym zaznaczeniu możesz klikać kolejne nazwy. |
@@ -46,7 +52,9 @@ Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzał
 
 ## Jak działa
 
-Aplikacja lokalnie sprawdza systemowy folder Pobrane i pokazuje do ośmiu ostatnich plików. Widzi również pliki skopiowane do tego folderu. Pliki w innych lokalizacjach pozostają poza listą. Żółta kropka oznacza wykrycie pliku tymczasowego, np. `.crdownload` lub `.part`. Zielona sygnalizuje nowy gotowy plik. Rozpoznawanie pobierania zależy od sposobu zapisu używanego przez przeglądarkę.
+Aplikacja lokalnie sprawdza wybrany folder (domyślnie Pobrane) i pokazuje do ośmiu ostatnich plików. Widzi również pliki skopiowane do tego folderu. Pliki w innych lokalizacjach pozostają poza listą. Żółta kropka oznacza wykrycie pliku tymczasowego, np. `.crdownload` lub `.part`. Zielona sygnalizuje nowy gotowy plik. Rozpoznawanie pobierania zależy od sposobu zapisu używanego przez przeglądarkę.
+
+Podgląd wyświetla do 32 768 znaków tekstu lub obraz w formacie obsługiwanym przez zainstalowane kodeki Windows. Na liście i w powiadomieniach zobaczysz miniatury obrazów, pierwszej strony PDF i podglądy zapisane w plikach PPTX i DOCX. Bez osadzonej miniatury aplikacja spróbuje pokazać tekst z pierwszego slajdu lub początku dokumentu. Miniatury powstają lokalnie w tle. Aplikacja pomija przy tym pliki powyżej 64 MB, ścieżki UNC, łącza i pliki dostępne tylko w chmurze. Przy nieobsługiwanych formatach wyświetla informacje o pliku. Ścieżkę wybranego folderu aplikacja zapisuje w %LOCALAPPDATA%\DownloadsTray\folder.txt.
 
 Program nie wymaga konta ani serwera. Korzysta z systemowego schowka po wybraniu kopiowania. Ustawienie podglądu zapisuje w pliku `app/bez-podgladu`, a ewentualny zapis błędu w `app/blad.txt`. Włączenie autostartu dodaje skrót bieżącego użytkownika do folderu Autostart.
 

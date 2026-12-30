@@ -18,6 +18,7 @@
  </Window.Resources>
  <Border CornerRadius="8" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Background="{DynamicResource Surface}">
   <DockPanel Margin="16,13">
+   <Border Name="Thumbnail" Width="48" Height="48" CornerRadius="5" Margin="0,0,12,0" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality"/>
    <TextBlock Name="StatusIcon" FontFamily="Segoe Fluent Icons" FontSize="20" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{DynamicResource IconInk}"/>
    <StackPanel VerticalAlignment="Center">
     <TextBlock Name="State" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,0,0,2"/>
