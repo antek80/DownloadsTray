@@ -65,6 +65,7 @@ Filename: "{#Pwsh}"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -F
 
 [UninstallDelete]
 Type: files; Name: "{localappdata}\DownloadsTray\folder.txt"
+Type: files; Name: "{localappdata}\DownloadsTray\sort.txt"
 Type: dirifempty; Name: "{localappdata}\DownloadsTray"
 Type: files; Name: "{userstartup}\Downloads Tray.lnk"
 Type: files; Name: "{app}\app\bez-podgladu"

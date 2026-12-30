@@ -21,6 +21,7 @@ The 1.0.1 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) 
 | Action | How |
 | --- | --- |
 | Choose a folder | Right-click the tray icon or panel header, or press **Shift+F10** in the panel. Select **Choose folder…**. **Restore Downloads** returns to the default. This changes only the list, leaving browser settings alone. |
+| Sort the list (source version) | Right-click the tray icon or panel header, then choose **Sort by**. Sort by date, name, size or file extension in either direction. Active downloads stay at the top. |
 | Preview a file | Hover over a thumbnail for a larger view. Click the eye or select one file and press **Space**. Press **Esc** to close. |
 | Recycle selected files | Click the trash icon or press **Delete** and confirm the list. Only completed files on local fixed drives are eligible. Links and cloud placeholders are excluded. |
 | Open a file | Click its name with nothing selected. Executables and some other types are shown in Explorer. |
@@ -31,7 +32,7 @@ The 1.0.1 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) 
 | Drag a group | Drag the name or icon of a selected file. Hold Shift before dragging to request a move. |
 | Clear selection or close | Esc |
 
-The app follows the Windows theme and uses Polish on Polish Windows, English elsewhere. The menu controls previews and startup. The panel shows up to eight recent files from the chosen folder (Downloads by default), including locally copied files. A yellow dot indicates a partial file such as `.crdownload` or `.part`. A green dot indicates new completed files. Detection depends on the way the downloading app writes files.
+The app follows the Windows theme and uses Polish on Polish Windows, English elsewhere. The menu controls previews and startup. The panel shows up to eight files in the selected order from the chosen folder (Downloads by default), including locally copied files. A yellow dot indicates a partial file such as `.crdownload` or `.part`. A green dot indicates new completed files. Detection depends on the way the downloading app writes files.
 
 ## Build and test
 
@@ -50,6 +51,6 @@ To build the installer from a clean checkout, install Inno Setup 6.3 or later in
 
 ## Privacy and licensing
 
-File monitoring runs locally. No account or server is required. Previews read up to 32,768 characters of plain text or display common images using installed Windows codecs. The panel and notifications show thumbnails for common images, PDF page one and embedded PPTX/DOCX previews. Office files without thumbnails use a text excerpt from the first slide or document when available. Previews are generated locally in the background. Automatic previews skip files over 64 MB, UNC paths, links and offline placeholders. Unsupported files show details. A custom folder path is saved in %LOCALAPPDATA%\DownloadsTray\folder.txt. The preview preference and any error log are stored alongside the script. Review file paths before sharing logs or screenshots.
+File monitoring runs locally. No account or server is required. Previews read up to 32,768 characters of plain text or display common images using installed Windows codecs. The panel and notifications show thumbnails for common images, PDF page one and embedded PPTX/DOCX previews. Office files without thumbnails use a text excerpt from the first slide or document when available. Previews are generated locally in the background. Automatic previews skip files over 64 MB, UNC paths, links and offline placeholders. Unsupported files show details. The sorting preference is saved locally in %LOCALAPPDATA%\DownloadsTray\sort.txt. A custom folder path is saved in %LOCALAPPDATA%\DownloadsTray\folder.txt. The preview preference and any error log are stored alongside the script. Review file paths before sharing logs or screenshots.
 
 The app is [MIT licensed](LICENSE). The installer bundles Microsoft PowerShell with its own license and third-party notices under `runtime`.

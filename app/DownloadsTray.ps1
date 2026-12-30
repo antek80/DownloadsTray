@@ -27,6 +27,7 @@ $en=@{
     'Tu pojawią się pobrane pliki'='Your downloads will appear here'
     'Pobrane'='Downloads'
     'Opcje'='Options'
+    'Sortowanie'='Sort by'
     'Wybierz folder…'='Choose folder…'
     'Przywróć Pobrane'='Restore Downloads'
     'Przenieś do Kosza'='Move to Recycle Bin'
@@ -96,6 +97,21 @@ function Get-WatchedPath {
     return $downloads
 }
 $folder=Get-WatchedPath
+$sortFile=if($test){Join-Path $downloads '.sort-test'}else{Join-Path ([Path]::GetDirectoryName($configFile)) 'sort.txt'}
+$sortLabels=if($polish){
+    [ordered]@{Newest='Najnowsze';Oldest='Najstarsze';NameAsc='Nazwa A–Z';NameDesc='Nazwa Z–A';Largest='Największe';Smallest='Najmniejsze';TypeAsc='Typ A–Z';TypeDesc='Typ Z–A'}
+}else{
+    [ordered]@{Newest='Newest first';Oldest='Oldest first';NameAsc='Name A–Z';NameDesc='Name Z–A';Largest='Largest first';Smallest='Smallest first';TypeAsc='Type A–Z';TypeDesc='Type Z–A'}
+}
+function Get-SortMode {
+    try{
+        if([File]::Exists($sortFile)){
+            $saved=[File]::ReadAllText($sortFile).Trim()
+            if($sortLabels.Contains($saved)){return $saved}
+        }
+    }catch{Save-Failure $_}
+    return 'Newest'
+}
 $hideFile=Join-Path $root 'bez-podgladu'
 function New-TrayGlyph([string]$ink,[string]$badge,[string]$rim,[int]$pixels=32) {
     $bmp=[Drawing.Bitmap]::new($pixels,$pixels)
@@ -178,6 +194,7 @@ $viewer.Resources[[System.Windows.Controls.Button]]=$panel.Resources[[System.Win
 $rows=$panel.FindName('Rows')
 $empty=$panel.FindName('Empty')
 $state=@{files=$null;fresh=@{};items=@();first=$true;until=[datetime]::MinValue;closed=[datetime]::MinValue;style=0;exit=$false;error=$false;next=[datetime]::MinValue;preview=![File]::Exists($hideFile);dirty=$true}
+$state.sort=Get-SortMode
 function Update-FolderLabels {
     $custom=$folder -ne $downloads
     $state.title=if($custom){[DirectoryInfo]::new($folder).Name}else{Localize 'Pobrane'}
@@ -187,7 +204,9 @@ function Update-FolderLabels {
     $panel.FindName('Folder').ToolTip=$folder
     $menu.FindName('OpenFolderText').Text=$openText
     $menu.FindName('OpenFolder').ToolTip=$folder
-    $menu.FindName('RecentText').Text=if($custom){Localize 'Ostatnie pliki'}else{Localize 'Ostatnio pobrane'}
+    $menu.FindName('RecentText').Text=if($state.sort -ne 'Newest'){
+        if($polish){'Pokaż listę plików'}else{'Show file list'}
+    }elseif($custom){Localize 'Ostatnie pliki'}else{Localize 'Ostatnio pobrane'}
     $menu.FindName('ResetFolder').Visibility=if($custom){'Visible'}else{'Collapsed'}
 }
 Update-FolderLabels
@@ -664,10 +683,20 @@ function Read-Folder([bool]$force=$false){
     $limit=[math]::Max(3,[math]::Min(8,[int][math]::Floor(([SystemParameters]::WorkArea.Height-160)/54)))
     $found=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $recent=[Collections.Generic.PriorityQueue[FileInfo,long]]::new($limit)
+    $mode=$state.sort
+    if($mode -ne 'Newest'){
+        # Retain only the best visible rows, even when sorting a large folder.
+        # The final index keeps ties distinct and points back into the original scan.
+        $ranked=[Collections.Generic.SortedSet[ValueTuple[int,long,string,string,int]]]::new()
+        $descending=$mode -in 'NameDesc','TypeDesc','Largest'
+        $busyRank=if($descending){1}else{-1}
+        $fileIndex=-1
+    }
     $active=0;$added=0;$newest=$null;$latest=-1L
     # Keep only the visible entries. A partial file outranks every completed file.
     $offset=[datetime]::MaxValue.Ticks+1L
     foreach($f in $all){
+        if($mode -ne 'Newest'){$fileIndex++}
         if(($f.Attributes -band 6) -or $f.Name -match '^(\.|~\$)|\.tmp$|^desktop\.ini$'){continue}
         $path=$f.FullName
         [void]$found.Add($path)
@@ -678,15 +707,37 @@ function Read-Folder([bool]$force=$false){
             if($ticks -gt $latest){$newest=$f;$latest=$ticks}
             if(!$busy -and !$panel.IsVisible){$state.fresh[$path]=$true}
         }
-        if($busy){$active++;$ticks+=$offset}
+        if($busy){$active++}
+        if($mode -ne 'Newest'){
+            $group=0;$number=0L;$type=''
+            if($busy){$group=$busyRank;$number=$busyRank*$ticks}
+            elseif($mode -eq 'Oldest'){$number=$ticks}
+            elseif($mode -in 'Largest','Smallest'){$number=$f.Length}
+            elseif($mode -in 'TypeAsc','TypeDesc'){$type=$f.Extension.ToUpperInvariant()}
+            [void]$ranked.Add([ValueTuple[int,long,string,string,int]]::new($group,$number,$type,$f.Name.ToUpperInvariant(),$fileIndex))
+            if($ranked.Count -gt $limit){
+                if($descending){[void]$ranked.Remove($ranked.Min)}else{[void]$ranked.Remove($ranked.Max)}
+            }
+            continue
+        }
+        if($busy){$ticks+=$offset}
         if($recent.Count -lt $limit){$recent.Enqueue($f,$ticks)}
         else{[void]$recent.EnqueueDequeue($f,$ticks)}
     }
     foreach($path in @($state.fresh.Keys)){if(!$found.Contains($path)){$state.fresh.Remove($path)}}
-    $items=[object[]]::new($recent.Count)
-    while($recent.Count){
-        $index=$recent.Count-1
-        $items[$index]=New-DownloadItem ($recent.Dequeue())
+    if($mode -eq 'Newest'){
+        $items=[object[]]::new($recent.Count)
+        while($recent.Count){
+            $index=$recent.Count-1
+            $items[$index]=New-DownloadItem ($recent.Dequeue())
+        }
+    }else{
+        $items=[object[]]::new($ranked.Count)
+        $index=0
+        foreach($rank in $ranked){
+            $items[$index++]=New-DownloadItem $all[$rank.Item5]
+        }
+        if($descending){[array]::Reverse($items)}
     }
     $state.error=$false;$state.stamp=$stamp;$state.next=[datetime]::UtcNow.AddSeconds(30)
     $state.items=$items;$state.files=$found;$state.first=$false;$state.active=$active
@@ -864,11 +915,11 @@ $viewer.Add_Closing({if(!$state.exit){$_.Cancel=$true;$viewer.Hide()}})
 $viewer.Add_PreviewKeyDown({
     if($_.Key -in 'Space','Escape'){$_.Handled=$true;if(!$_.IsRepeat){$viewer.Hide()}}
 })
-function Show-Panel {
+function Show-Panel([bool]$keepSelection=$false) {
     $menu.Hide()
     $preview.Hide()
     if(!$panel.IsVisible){
-        if($selection.paths.Count){Clear-FileSelection}
+        if(!$keepSelection -and $selection.paths.Count){Clear-FileSelection}
         $selection.anchor=$null
         if($state.dirty -or $state.day -ne [datetime]::Today){Update-List}
         if($state.fresh.Count){$state.fresh.Clear();Update-Icon}
@@ -909,8 +960,69 @@ $panel.Add_Closing({if(!$state.exit){$_.Cancel=$true;$panel.Hide()}})
 $preview.Add_Closing({if(!$state.exit){$_.Cancel=$true;$preview.Hide()}})
 $panel.FindName('Folder').Add_Click({Open-Item $null $true})
 $preview.Add_MouseLeftButtonUp({Show-Panel})
+function Update-SortLabels {
+    $menu.FindName('SortSummary').Text=$sortLabels[$state.sort]
+    foreach($choice in $menu.FindName('SortChoices').Children){
+        $choice.Content.Children[0].Visibility=if($choice.Tag -eq $state.sort){'Visible'}else{'Hidden'}
+    }
+}
+function Set-SortMode([string]$mode){
+    if(!$sortLabels.Contains($mode)){throw 'Invalid sort mode'}
+    if($mode -eq $state.sort){return}
+    if($mode -eq 'Newest'){[File]::Delete($sortFile)}
+    else{
+        [void][Directory]::CreateDirectory([Path]::GetDirectoryName($sortFile))
+        [File]::WriteAllText($sortFile,$mode)
+    }
+    $state.sort=$mode
+    Update-SortLabels
+    Update-FolderLabels
+    Read-Folder $true
+    if($state.dirty){Update-List}
+}
+function Show-SortOptions([bool]$show){
+    $menu.FindName('MainOptions').Visibility=if($show){'Collapsed'}else{'Visible'}
+    $menu.FindName('SortOptions').Visibility=if($show){'Visible'}else{'Collapsed'}
+    if(!$menu.IsVisible){return}
+    $menu.UpdateLayout()
+    $area=[SystemParameters]::WorkArea
+    $menu.Top=[math]::Max($area.Top+8,[math]::Min($state.menuTop,$area.Bottom-$menu.ActualHeight-8))
+    if($show){
+        foreach($choice in $menu.FindName('SortChoices').Children){
+            if($choice.Tag -eq $state.sort){[void]$choice.Focus();break}
+        }
+    }else{[void]$menu.FindName('SortBy').Focus()}
+}
+foreach($mode in $sortLabels.Keys){
+    $choice=[Markup.XamlReader]::Parse(@'
+<Button xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Height="34">
+ <StackPanel Orientation="Horizontal">
+  <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE73E;" Foreground="{DynamicResource Accent}"/>
+  <TextBlock VerticalAlignment="Center"/>
+ </StackPanel>
+</Button>
+'@)
+    $choice.Tag=$mode
+    $choice.Content.Children[1].Text=$sortLabels[$mode]
+    $choice.Add_Click({
+        $menu.Hide()
+        try{Set-SortMode $this.Tag}
+        catch{
+            Save-Failure $_
+            $msg=if($polish){'Nie udało się zmienić sortowania.'}else{'Unable to change the sort order.'}
+            [void][System.Windows.MessageBox]::Show($msg,'Downloads Tray')
+        }
+        Show-Panel $state.fromPanel
+    })
+    [void]$menu.FindName('SortChoices').Children.Add($choice)
+}
+Update-SortLabels
+$menu.FindName('SortBy').Add_Click({Show-SortOptions $true})
+$menu.FindName('SortBack').Add_Click({Show-SortOptions $false})
 function Show-Options([bool]$keyboard=$false) {
     $preview.Hide()
+    $state.fromPanel=$panel.IsVisible
+    Show-SortOptions $false
     $point=if($keyboard){$panel.PointToScreen([System.Windows.Point]::new(32,40))}else{[System.Windows.Forms.Cursor]::Position}
     $menu.FindName('HintGlyph').Visibility=if($state.preview){'Visible'}else{'Hidden'}
     $menu.FindName('LoginGlyph').Visibility=if([File]::Exists($link)){'Visible'}else{'Hidden'}
@@ -921,7 +1033,8 @@ function Show-Options([bool]$keyboard=$false) {
     $where=$transform.Transform([System.Windows.Point]::new($point.X,$point.Y))
     $area=[SystemParameters]::WorkArea
     $menu.Left=[math]::Max($area.Left+8,[math]::Min($where.X-20,$area.Right-$menu.ActualWidth-8))
-    $menu.Top=[math]::Max($area.Top+8,[math]::Min($where.Y+4,$area.Bottom-$menu.ActualHeight-8))
+    $state.menuTop=$where.Y+4
+    $menu.Top=[math]::Max($area.Top+8,[math]::Min($state.menuTop,$area.Bottom-$menu.ActualHeight-8))
     $menu.Opacity=1
     [void]$menu.Activate()
     if($keyboard){[void]$menu.FindName('ChooseFolder').Focus()}
@@ -973,7 +1086,13 @@ function Choose-WatchedPath([bool]$reset){
 $menu.FindName('ChooseFolder').Add_Click({Choose-WatchedPath $false})
 $menu.FindName('ResetFolder').Add_Click({Choose-WatchedPath $true})
 $menu.Add_Deactivated({$menu.Hide()})
-$menu.Add_PreviewKeyDown({if($_.Key -eq 'Escape'){$menu.Hide()}})
+$menu.Add_PreviewKeyDown({
+    if($_.Key -in 'Escape','Left' -and $menu.FindName('SortOptions').Visibility -eq 'Visible'){
+        $_.Handled=$true;Show-SortOptions $false
+    }elseif($_.Key -eq 'Right' -and $menu.FindName('SortBy').IsKeyboardFocused){
+        $_.Handled=$true;Show-SortOptions $true
+    }elseif($_.Key -eq 'Escape'){$menu.Hide()}
+})
 $menu.Add_Closing({if(!$state.exit){$_.Cancel=$true;$menu.Hide()}})
 $menu.FindName('Recent').Add_Click({$menu.Hide();Show-Panel})
 $menu.FindName('OpenFolder').Add_Click({$menu.Hide();Open-Item $null $true})

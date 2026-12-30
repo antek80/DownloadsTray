@@ -238,6 +238,42 @@ try {
     Assert-Picks 0
     if((Get-WatchedPath) -ne $fixture -or [File]::Exists($configFile) -or $state.items.Count -ne 5){throw 'Folder reset'}
     'PASS - folder selection and reset, text and image previews, mock recycle confirmation and cancellation'
+    $sortFolder=Join-Path $fixture 'sorting'
+    [void][Directory]::CreateDirectory($sortFolder)
+    $sortNames=@('L.txt','B.zip','C.log','A.xml','E.log','J.zip','I.csv','F.txt','D.zip','K.xml','G.csv','H.xml')
+    try{
+        for($i=0;$i -lt $sortNames.Count;$i++){
+            $path=Join-Path $sortFolder $sortNames[$i]
+            [File]::WriteAllText($path,('x'*(($i*5)%12+1)))
+            [File]::SetLastWriteTimeUtc($path,[datetime]::UtcNow.AddMinutes(1+$i))
+        }
+        [File]::WriteAllText((Join-Path $sortFolder 'loading.part'),'x')
+        [File]::WriteAllText((Join-Path $sortFolder '.ignored'),'x')
+        Set-WatchedPath $sortFolder
+        $entries=@([DirectoryInfo]::new($sortFolder).GetFiles() | Where-Object Name -in $sortNames)
+        $limit=$state.items.Count-1
+        if($limit -lt 2 -or $limit -gt 7){throw 'Panel size'}
+        $modes=@{Newest='LastWriteTimeUtc';Oldest='LastWriteTimeUtc';Largest='Length';Smallest='Length';NameAsc='Name';NameDesc='Name';TypeAsc='Extension';TypeDesc='Extension'}
+        Click-Control ($menu.FindName('SortBy'))
+        if($menu.FindName('SortOptions').Visibility -ne 'Visible'){throw 'Sort options hidden'}
+        foreach($key in 'Newest','NameAsc','NameDesc','TypeAsc','TypeDesc','Largest','Smallest','Oldest','Newest'){
+            Set-SortMode $key
+            $desc=$key -in 'Newest','NameDesc','TypeDesc','Largest'
+            $expected=@($entries | Sort-Object -Property $modes[$key],Name -Descending:$desc | Select-Object -First $limit -ExpandProperty Name)
+            $got=@($state.items | Where-Object {!$_.Active} | ForEach-Object Name)
+            if(!$state.items[0].Active -or ($got -join '|') -cne ($expected -join '|')){throw "Sort $key expected $expected got $got"}
+            if((Get-SortMode) -ne $key -or $menu.FindName('SortSummary').Text -ne $sortLabels[$key]){throw 'Saved sort preference'}
+            $checks=@($menu.FindName('SortChoices').Children | Where-Object {$_.Content.Children[0].Visibility -eq 'Visible'})
+            if($checks.Count -ne 1 -or $checks[0].Tag -ne $key){throw 'Sort check mark'}
+        }
+        Click-Control ($menu.FindName('SortBack'))
+        if($menu.FindName('MainOptions').Visibility -ne 'Visible' -or [File]::Exists($sortFile)){throw 'Sort reset'}
+        'PASS - eight sort modes, full folder, active download first, persistence and menu'
+    }finally{
+        foreach($name in ($sortNames+@('loading.part','.ignored'))){[File]::Delete((Join-Path $sortFolder $name))}
+        [Directory]::Delete($sortFolder)
+        [File]::Delete((Join-Path $fixture '.sort-test'))
+    }
 } finally {
     if($photoTimer){$photoTimer.Stop()}
     if($photos.worker){$photos.worker.Dispose()}

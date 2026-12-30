@@ -17,7 +17,8 @@
   </Style>
  </Window.Resources>
  <Border CornerRadius="8" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Background="{DynamicResource Surface}">
-  <StackPanel Margin="4">
+  <Grid Margin="4">
+  <StackPanel Name="MainOptions">
    <Button Name="Recent" Height="34">
     <StackPanel Orientation="Horizontal">
      <TextBlock Name="RecentGlyph" FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE896;"/>
@@ -43,6 +44,15 @@
     </StackPanel>
    </Button>
    <Border Height="1" Background="{DynamicResource Rule}" Margin="0,4"/>
+   <Button Name="SortBy" Height="36">
+    <DockPanel Margin="10,0">
+     <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Center" Text="&#xE8CB;"/>
+     <TextBlock DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" Text="&#xE76C;"/>
+     <TextBlock VerticalAlignment="Center">Sortowanie</TextBlock>
+     <TextBlock Name="SortSummary" TextAlignment="Right" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+    </DockPanel>
+   </Button>
+   <Border Height="1" Background="{DynamicResource Rule}" Margin="0,4"/>
    <Button Name="Hint" Height="34">
     <StackPanel Orientation="Horizontal">
      <TextBlock Name="HintGlyph" FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE73E;"/>
@@ -63,5 +73,16 @@
     </StackPanel>
    </Button>
   </StackPanel>
+  <StackPanel Name="SortOptions" Visibility="Collapsed">
+   <Button Name="SortBack" Height="36">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock FontFamily="Segoe Fluent Icons" FontSize="14" Margin="10,0,14,0" VerticalAlignment="Center" Text="&#xE72B;"/>
+     <TextBlock VerticalAlignment="Center" FontWeight="SemiBold">Sortowanie</TextBlock>
+    </StackPanel>
+   </Button>
+   <Border Height="1" Background="{DynamicResource Rule}" Margin="0,4"/>
+   <StackPanel Name="SortChoices"/>
+  </StackPanel>
+  </Grid>
  </Border>
 </Window>
