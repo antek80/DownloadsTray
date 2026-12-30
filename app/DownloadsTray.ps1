@@ -8,7 +8,6 @@ param(
     [ValidateSet('auto','pl','en')][string]$Language='auto'
 )
 $ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Windows.Forms,PresentationFramework,PresentationCore,WindowsBase,System.Drawing
 $test=[bool]$TestFolder
 $root=$PSScriptRoot
 $polish=$Language -eq 'pl' -or ($Language -eq 'auto' -and [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'pl')
@@ -71,6 +70,7 @@ $first=$false
 $signal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,$signalName,[ref]$first)
 if(!$first) {if(!$Login){[void]$signal.Set()};exit 0}
 $stopSignal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,$stopName)
+Add-Type -AssemblyName System.Windows.Forms,PresentationFramework,PresentationCore,WindowsBase,System.Drawing
 $folder=if($test){[Path]::GetFullPath($TestFolder)}else{
     $key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders')
     try{$key.GetValue('{374DE290-123F-4565-9164-39C4925E467B}',(Join-Path $env:USERPROFILE 'Downloads'))}finally{$key.Close()}
@@ -154,7 +154,7 @@ $rowMarkup=Read-View 'File.xaml'
 $menu=[Markup.XamlReader]::Parse((Read-View 'Options.xaml'))
 $rows=$panel.FindName('Rows')
 $empty=$panel.FindName('Empty')
-$state=@{files=@{};fresh=@{};items=@();first=$true;until=[datetime]::MinValue;closed=[datetime]::MinValue;style=0;exit=$false;signature='';error=$false;next=[datetime]::MinValue;preview=![File]::Exists($hideFile)}
+$state=@{files=$null;fresh=@{};items=@();first=$true;until=[datetime]::MinValue;closed=[datetime]::MinValue;style=0;exit=$false;error=$false;next=[datetime]::MinValue;preview=![File]::Exists($hideFile);dirty=$true}
 function Set-Position($win) {
     $area=[SystemParameters]::WorkArea
     $win.Left=$area.Right-$win.Width-12
@@ -220,14 +220,17 @@ function Update-Heading {
     $panel.FindName('ClearSelection').Visibility=$visibility
 }
 function Update-Selection {
+    $paths=''
     foreach($row in $rows.Children){
-        $check=$row.FindName('Pick')
+        $check=$row.Tag.Pick
         $chosen=$selection.paths.ContainsKey($check.Tag.Path)
+        if($chosen){$paths+='|'+$check.Tag.Path}
+        if($row.Tag.Selected -eq $chosen -and $check.IsChecked -eq $chosen){continue}
+        $row.Tag.Selected=$chosen
         $check.IsChecked=$chosen
         $check.ToolTip=if($chosen){Localize 'Odznacz plik'}else{Localize 'Zaznacz plik'}
-        $row.FindName('Highlight').Visibility=if($chosen){'Visible'}else{'Collapsed'}
+        $row.Tag.Highlight.Visibility=if($chosen){'Visible'}else{'Collapsed'}
     }
-    $paths=($selection.paths.Keys | Sort-Object) -join '|'
     if($feedback.paths -ne $paths){$feedback.paths=$paths;$feedback.until=[datetime]::MinValue}
     Update-Heading
 }
@@ -339,10 +342,8 @@ function Start-FileDrag($button,[bool]$move){
     }
 }
 function Enable-FileDrag($button){
-    $button.ToolTip=$button.Tag.Name+[Environment]::NewLine+'Ctrl + klik wybiera pliki. Shift + klik zaznacza zakres.'+[Environment]::NewLine+'Przeciągnij, aby skopiować. Shift + przeciągnięcie przenosi.'
-    if(!$polish){$button.ToolTip=$button.Tag.Name+[Environment]::NewLine+'Ctrl+click to select, Shift+click for a range.'+[Environment]::NewLine+'Drag to copy or Shift+drag to move.'}
     $button.Add_PreviewMouseLeftButtonDown({
-        if(!$gesture.dragging){
+        if(!$gesture.dragging -and !$this.Tag.Active){
             $gesture.point=$_.GetPosition($panel)
             $gesture.button=$this
         }
@@ -359,24 +360,61 @@ function Enable-FileDrag($button){
     $button.Add_PreviewMouseLeftButtonUp({$gesture.button=$null})
     $button.Add_LostMouseCapture({if($gesture.button -eq $this){$gesture.button=$null}})
 }
+$dragTip=if($polish){
+    'Ctrl + klik wybiera pliki. Shift + klik zaznacza zakres.'+[Environment]::NewLine+'Przeciągnij, aby skopiować. Shift + przeciągnięcie przenosi.'
+}else{
+    'Ctrl+click to select, Shift+click for a range.'+[Environment]::NewLine+'Drag to copy or Shift+drag to move.'
+}
+# The panel shows at most eight rows. Bind events once per slot and keep
+# the current file on the control, never in a closure from an earlier scan.
+$slots=[Collections.Generic.List[object]]::new(8)
+function New-FileRow {
+    $row=[Markup.XamlReader]::Parse($rowMarkup)
+    $ui=@{Selected=$null;Day=$null}
+    foreach($part in 'FileName','Ext','Meta','FileBtn','Pick','SelectBtn','Highlight'){
+        $ui[$part]=$row.FindName($part)
+    }
+    $row.Tag=$ui
+    Enable-FileDrag $ui.FileBtn
+    $ui.Pick.Add_Click({Invoke-RowAction $this.Tag $true ([System.Windows.Input.Keyboard]::Modifiers)})
+    $ui.FileBtn.Add_Click({Invoke-RowAction $this.Tag $false ([System.Windows.Input.Keyboard]::Modifiers)})
+    $ui.SelectBtn.Add_Click({Open-Item $this.Tag $true})
+    return $row
+}
 function Update-List {
-    $rows.Children.Clear()
+    $state.dirty=$false
+    $state.day=[datetime]::Today
     $empty.Visibility=if($state.error -or !$state.items.Count){'Visible'}else{'Collapsed'}
     $visible=@{}
     foreach($item in $state.items){if(!$item.Active){$visible[$item.Path]=$true}}
     foreach($path in @($selection.paths.Keys)){if(!$visible.ContainsKey($path)){$selection.paths.Remove($path)}}
     if($selection.anchor -and !$visible.ContainsKey($selection.anchor)){$selection.anchor=$null}
     if($state.error){
+        $rows.Children.Clear()
         $empty.Text=if($polish){'Folder Pobrane jest niedostępny'}else{'Downloads folder unavailable'}
         Clear-FileSelection;return
     }
     $empty.Text=Localize 'Tu pojawią się pobrane pliki'
-    foreach($entry in $state.items){
-        $row=[Markup.XamlReader]::Parse($rowMarkup)
-        $row.FindName('FileName').Text=$entry.Name
-        $row.FindName('Meta').Text=Format-Details $entry
+    $count=$state.items.Count
+    while($rows.Children.Count -gt $count){$rows.Children.RemoveAt($rows.Children.Count-1)}
+    for($i=0;$i -lt $count;$i++){
+        if($i -eq $slots.Count){$slots.Add((New-FileRow))}
+        $row=$slots[$i]
+        if($rows.Children.Count -eq $i){[void]$rows.Children.Add($row)}
+        $entry=$state.items[$i]
+        $ui=$row.Tag
+        $btn=$ui.FileBtn
+        $previous=$btn.Tag
+        $same=$previous -and $previous.Path -ceq $entry.Path
+        if(!$same -or $entry.Size -ne $previous.Size -or $entry.Time -ne $previous.Time -or $ui.Day -ne $state.day){
+            $ui.Meta.Text=Format-Details $entry
+            $ui.Day=$state.day
+        }
+        $btn.Tag=$ui.Pick.Tag=$ui.SelectBtn.Tag=$entry
+        if($same){continue}
+        $ui.FileName.Text=$entry.Name
         $ext=[Path]::GetExtension($entry.Name).TrimStart('.').ToUpperInvariant()
-        $mark=$row.FindName('Ext')
+        $mark=$ui.Ext
         $glyph=switch($ext){
             {$_ -in 'JPG','JPEG','PNG','GIF','WEBP','HEIC','AVIF','BMP','SVG'} {0xE91B;break}
             {$_ -in 'ZIP','7Z','RAR','TAR','GZ'} {0xF012;break}
@@ -387,25 +425,21 @@ function Update-List {
             'PDF' {0xEA90;break}
             default {0xE7C3}
         }
+        $pick=$ui.Pick
         if($entry.Active){
             $glyph=0xE896
             $mark.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Accent')
-            $row.FindName('Meta').SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Accent')
+            $ui.Meta.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Accent')
+            $pick.Visibility='Hidden'
+            $btn.ToolTip=$entry.Name
+        }else{
+            $mark.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'IconInk')
+            $ui.Meta.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Muted')
+            $pick.Visibility='Visible'
+            $btn.ToolTip=$entry.Name+[Environment]::NewLine+$dragTip
+            [System.Windows.Automation.AutomationProperties]::SetName($pick,((Localize 'Zaznacz plik')+' '+$entry.Name))
         }
         $mark.Text=[char]$glyph
-        $btn=$row.FindName('FileBtn')
-        $btn.ToolTip=$entry.Name;$btn.Tag=$entry
-        $pick=$row.FindName('Pick')
-        $pick.Tag=$entry
-        if(!$entry.Active){
-            Enable-FileDrag $btn
-            [System.Windows.Automation.AutomationProperties]::SetName($pick,((Localize 'Zaznacz plik')+' '+$entry.Name))
-            $pick.Add_Click({Invoke-RowAction $this.Tag $true ([System.Windows.Input.Keyboard]::Modifiers)})
-        }else{$pick.Visibility='Hidden'}
-        $btn.Add_Click({Invoke-RowAction $this.Tag $false ([System.Windows.Input.Keyboard]::Modifiers)})
-        $loc=$row.FindName('SelectBtn');$loc.Tag=$entry
-        $loc.Add_Click({Open-Item $this.Tag $true})
-        [void]$rows.Children.Add($row)
     }
     Update-Selection
     if($panel.IsVisible){$panel.UpdateLayout();Set-Position $panel}
@@ -419,48 +453,92 @@ function Update-Icon {
     if($label.Length -gt 62){$label=$label.Substring(0,61)+'…'}
     if($tray.Text -ne $label){$tray.Text=$label}
 }
+$partialSuffix=[regex]::new('\.(crdownload|opdownload|download|part|partial)$','IgnoreCase,CultureInvariant')
+function New-DownloadItem([FileInfo]$file){
+    $name=$partialSuffix.Replace($file.Name,'')
+    $time=if($file.LastWriteTimeUtc -gt $file.CreationTimeUtc){$file.LastWriteTimeUtc}else{$file.CreationTimeUtc}
+    [pscustomobject]@{Path=$file.FullName;Name=$name;Active=$name -ne $file.Name;Time=$time;Size=$file.Length}
+}
+function Update-ProgressRows {
+    for($i=0;$i -lt $state.items.Count;$i++){
+        $item=$state.items[$i]
+        if(!$item.Active){break}
+        $file=[FileInfo]::new($item.Path)
+        if(!$file.Exists){$state.stamp=$null;return}
+        if($item.Size -ne $file.Length){
+            $item.Size=$file.Length
+            $slots[$i].Tag.Meta.Text=Format-Details $item
+        }
+    }
+}
 function Read-Folder([bool]$force=$false){
     $dir=[DirectoryInfo]::new($folder)
-    if(!$dir.Exists){$state.error=$true;return}
     $stamp=$dir.LastWriteTimeUtc.Ticks
-    if(!$force -and !$state.error -and $stamp -eq $state.stamp -and !$state.active -and [datetime]::UtcNow -lt $state.next){return}
-    try{$all=$dir.GetFiles()}catch{$state.error=$true;return}
-    $state.error=$false;$state.stamp=$stamp;$state.next=[datetime]::UtcNow.AddSeconds(15)
-    $found=@{};$ready=@{};$added=@();$active=0
+    if(!$force -and !$state.error -and $stamp -eq $state.stamp -and [datetime]::UtcNow -lt $state.next){
+        if($panel.IsVisible -and $state.active){Update-ProgressRows}
+        return
+    }
+    try{$all=$dir.GetFiles()}catch{
+        if(!$state.error){
+            $state.error=$state.dirty=$true
+            if($panel.IsVisible){Update-List}
+        }
+        return
+    }
+    $limit=[math]::Max(3,[math]::Min(8,[int][math]::Floor(([SystemParameters]::WorkArea.Height-160)/54)))
+    $found=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $recent=[Collections.Generic.PriorityQueue[FileInfo,long]]::new($limit)
+    $active=0;$added=0;$newest=$null;$latest=-1L
+    # Keep only the visible entries. A partial file outranks every completed file.
+    $offset=[datetime]::MaxValue.Ticks+1L
     foreach($f in $all){
         if(($f.Attributes -band 6) -or $f.Name -match '^(\.|~\$)|\.tmp$|^desktop\.ini$'){continue}
         $path=$f.FullName
-        $name=$f.Name -replace '\.(crdownload|opdownload|download|part|partial)$',''
-        $busy=$name -ne $f.Name
-        if($busy){$active++}
-        $time=if($f.LastWriteTimeUtc -gt $f.CreationTimeUtc){$f.LastWriteTimeUtc}else{$f.CreationTimeUtc}
-        $item=[pscustomobject]@{Path=$path;Name=$name;Active=$busy;Time=$time;Size=$f.Length}
-        $found[$path]=$item
-        if(!$state.first -and !$state.files.ContainsKey($path)){$added+=$item}
-        if(!$busy){$ready[$path]=$true}
-    }
-    foreach($path in @($state.fresh.Keys)){if(!$ready.ContainsKey($path)){$state.fresh.Remove($path)}}
-    $limit=[math]::Max(3,[math]::Min(8,[int][math]::Floor(([SystemParameters]::WorkArea.Height-160)/54)))
-    $state.items=@($found.Values | Sort-Object Active,Time -Descending -Top $limit)
-    $state.files=$found;$state.first=$false;$state.active=$active
-    if($panel.IsVisible){Update-List}
-    elseif($added.Count){
-        foreach($item in $added){if(!$item.Active){$state.fresh[$item.Path]=$true}}
-        if($state.preview -and !$force){
-            $chosen=$added | Sort-Object Time -Descending -Top 1
-            Show-Hint $chosen $added.Count
+        [void]$found.Add($path)
+        $busy=$partialSuffix.IsMatch($f.Name)
+        $ticks=[math]::Max($f.LastWriteTimeUtc.Ticks,$f.CreationTimeUtc.Ticks)
+        if(!$state.first -and !$state.files.Contains($path)){
+            $added++
+            if($ticks -gt $latest){$newest=$f;$latest=$ticks}
+            if(!$busy -and !$panel.IsVisible){$state.fresh[$path]=$true}
         }
+        if($busy){$active++;$ticks+=$offset}
+        if($recent.Count -lt $limit){$recent.Enqueue($f,$ticks)}
+        else{[void]$recent.EnqueueDequeue($f,$ticks)}
     }
+    foreach($path in @($state.fresh.Keys)){if(!$found.Contains($path)){$state.fresh.Remove($path)}}
+    $items=[object[]]::new($recent.Count)
+    while($recent.Count){
+        $index=$recent.Count-1
+        $items[$index]=New-DownloadItem ($recent.Dequeue())
+    }
+    $state.error=$false;$state.stamp=$stamp;$state.next=[datetime]::UtcNow.AddSeconds(30)
+    $state.items=$items;$state.files=$found;$state.first=$false;$state.active=$active
+    $state.dirty=$true
+    if($panel.IsVisible){Update-List}
+    elseif($added -and $state.preview -and !$force){Show-Hint (New-DownloadItem $newest) $added}
     Update-Icon
+}
+function Initialize-Panel {
+    # Prepare the native window and row templates once, without showing or activating it.
+    Update-List
+    [void][Interop.WindowInteropHelper]::new($panel).EnsureHandle()
+    $content=$panel.Content
+    $content.Measure([System.Windows.Size]::new($panel.Width,[double]::PositiveInfinity))
+    $content.Arrange([System.Windows.Rect]::new($content.DesiredSize))
 }
 function Show-Panel {
     $menu.Hide()
     $preview.Hide()
-    if(!$panel.IsVisible){$selection.paths.Clear();$selection.anchor=$null}
-    Read-Folder $true
-    $state.fresh.Clear()
-    Update-Icon
-    if(!$panel.IsVisible){Update-List;Show-View $panel}
+    if(!$panel.IsVisible){
+        if($selection.paths.Count){Clear-FileSelection}
+        $selection.anchor=$null
+        if($state.dirty -or $state.day -ne [datetime]::Today){Update-List}
+        if($state.fresh.Count){$state.fresh.Clear();Update-Icon}
+        Show-View $panel
+        # Check for changes after showing the cached panel, never before first paint.
+        Request-Refresh
+    }
     [void]$panel.Activate()
 }
 $panel.Add_Deactivated({$gesture.button=$null;$panel.Hide();$state.closed=[datetime]::UtcNow})
@@ -522,15 +600,61 @@ $clickTray={
     }
 }
 $tray.Add_MouseClick($clickTray)
+# Dispatch filesystem notifications to the STA thread. Batch bursts of
+# temporary-file renames without blocking clicks or replacing a dragged row.
+$monitor=@{watcher=$null;bridge=$null;pending=$false;check=[datetime]::MinValue;retry=[datetime]::MinValue}
+$refresh=[DispatcherTimer]::new([DispatcherPriority]::Background)
+$refresh.Interval=[timespan]::FromMilliseconds(65)
+function Request-Refresh([bool]$changed=$false){
+    if($changed){$monitor.pending=$true}
+    if(!$refresh.IsEnabled){$refresh.Start()}
+}
+function Test-Interacting {
+    return ($gesture.dragging -or $gesture.button -or ($panel.IsVisible -and [System.Windows.Input.Mouse]::LeftButton -eq 'Pressed'))
+}
+$refresh.Add_Tick({
+    if(Test-Interacting){return}
+    $refresh.Stop()
+    try{
+        if($monitor.pending){$state.stamp=$null;$monitor.pending=$false}
+        Read-Folder
+    }catch{Save-Failure $_}
+})
+function Start-FolderMonitor {
+    if($monitor.watcher){return}
+    $monitor.retry=[datetime]::UtcNow.AddSeconds(15)
+    $watch=$null
+    try{
+        if(!$monitor.bridge){
+            $monitor.bridge=[System.Windows.Forms.Control]::new()
+            [void]$monitor.bridge.Handle
+        }
+        $watch=[FileSystemWatcher]::new($folder)
+        $watch.SynchronizingObject=$monitor.bridge
+        $watch.NotifyFilter=[NotifyFilters]::FileName
+        $watch.Add_Created({Request-Refresh $true})
+        $watch.Add_Renamed({Request-Refresh $true})
+        $watch.Add_Deleted({Request-Refresh $true})
+        $watch.Add_Error({
+            if($monitor.watcher){$monitor.watcher.Dispose();$monitor.watcher=$null}
+            Request-Refresh $true
+        })
+        $watch.EnableRaisingEvents=$true
+        $monitor.watcher=$watch
+    }catch{
+        if($watch){$watch.Dispose()}
+        # A redirected or unavailable folder may only support polling.
+    }
+}
 $timer=[DispatcherTimer]::new()
-$timer.Interval=[timespan]::FromMilliseconds(480)
+$timer.Interval=[timespan]::FromMilliseconds(350)
 $timer.Add_Tick({
     try{
         if($state.exit -or $stopSignal.WaitOne(0)){
             $state.exit=$true
             $timer.Stop();[Dispatcher]::CurrentDispatcher.InvokeShutdown();return
         }
-        if($gesture.dragging -or $gesture.button -or ($panel.IsVisible -and [System.Windows.Input.Mouse]::LeftButton -eq 'Pressed')){return}
+        if(Test-Interacting){return}
         if($preview.IsVisible -and [datetime]::UtcNow -gt $state.until){$preview.Hide()}
         if($feedback.until -ne [datetime]::MinValue -and [datetime]::UtcNow -ge $feedback.until){
             $feedback.until=[datetime]::MinValue
@@ -538,7 +662,14 @@ $timer.Add_Tick({
         }
         if([datetime]::UtcNow -ge $themeCache.next){Update-Theme}
         if($signal.WaitOne(0)){Show-Panel}
-        Read-Folder
+        $now=[datetime]::UtcNow
+        if(!$monitor.watcher -and $now -ge $monitor.retry){Start-FolderMonitor}
+        if(!$monitor.watcher -or $now -ge $monitor.check){
+            $monitor.check=$now.AddSeconds(3)
+            Read-Folder
+        }elseif($panel.IsVisible -and $state.active -and !$state.error){
+            Update-ProgressRows
+        }
     }catch{Save-Failure $_}
 })
 # Tests provide a temporary folder and run the handlers without starting the tray.
@@ -546,10 +677,17 @@ if($test){return}
 try{
     Update-Theme
     $tray.Visible=$true
+    Start-FolderMonitor
     Read-Folder $true
     $timer.Start()
+    [void]$panel.Dispatcher.BeginInvoke([DispatcherPriority]::ContextIdle,[Action]{
+        if(!$panel.IsVisible){try{Initialize-Panel}catch{Save-Failure $_}}
+    })
     [Dispatcher]::Run()
 }finally{
+    $refresh.Stop()
+    if($monitor.watcher){$monitor.watcher.Dispose()}
+    if($monitor.bridge){$monitor.bridge.Dispose()}
     $tray.Visible=$false;$tray.Dispose();$signal.Dispose();$stopSignal.Dispose()
     foreach($i in $icons){$i.Dispose()}
 }

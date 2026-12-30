@@ -19,7 +19,8 @@ try {
     if($folder -ne $fixture -or !$test){throw 'Expected isolated test folder'}
     Update-Theme
     Read-Folder $true
-    Update-List
+    Initialize-Panel
+    $initialRow=$rows.Children[0]
     $done=@($state.items | Where-Object {!$_.Active})
     if($done.Count -ne 5 -or $rows.Children.Count -ne 6){throw 'fixture'}
     function Assert-Picks([int]$count){
@@ -60,6 +61,7 @@ try {
     Read-Folder $true
     Update-List
     Assert-Picks 3
+    if($rows.Children[0] -ne $initialRow){throw 'Refresh recreated controls'}
     'PASS - click, checkbox, Ctrl, refresh'
     $want=@($done[0].Path,$done[2].Path,$done[4].Path)
     # Capture the payload in memory. Running the tests leaves the user's clipboard intact.
@@ -115,6 +117,28 @@ try {
     Update-List
     Assert-Picks 4
     'PASS - Shift, Ctrl+Shift, select all, clear, partial and missing files, cancelled group drag mock'
+    # Replace the active file with a completed one. The recycled row must now
+    # expose the right file to the checkbox, click, and drag handlers.
+    Clear-FileSelection
+    [File]::AppendAllText($partial.Path,'12345')
+    Update-ProgressRows
+    if($initialRow.FindName('Meta').Text -notmatch '9 B'){throw 'Progress label not updated'}
+    $finished=Join-Path $fixture 'Przykład.zip'
+    [File]::Move($partial.Path,$finished)
+    [File]::SetLastWriteTimeUtc($finished,[datetime]::UtcNow.AddSeconds(5))
+    Read-Folder $true
+    Update-List
+    if($rows.Children[0] -ne $initialRow -or $state.active){throw 'Unexpected partial row state'}
+    $pick=$initialRow.FindName('Pick')
+    if($pick.Visibility -ne 'Visible' -or $pick.Tag.Path -ne $finished){throw 'Stale checkbox'}
+    Click-Control $pick
+    Assert-Picks 1
+    Click-Control $copy
+    if($state.clipboard.GetFileDropList()[0] -ne $finished){throw 'Stale file in copied data'}
+    Clear-FileSelection
+    Click-Control ($initialRow.FindName('FileBtn'))
+    if($state.testClick -ne $finished){throw 'Stale click handler'}
+    'PASS - cached controls, progress and completed file actions'
 } finally {
     if($tray){$tray.Dispose()}
     if($signal){$signal.Dispose()}
