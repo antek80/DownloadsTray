@@ -1,5 +1,5 @@
 #requires -Version 7.2
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.0')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.0.1')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $compiler=Get-ChildItem -Path (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),(Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe') -ErrorAction SilentlyContinue | Select-Object -First 1

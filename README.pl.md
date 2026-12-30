@@ -6,7 +6,7 @@ Szybki dostęp do ostatnich pobrań z paska zadań Windows 11. Kliknij strzałk�
 
 ## Instalacja na Windows 11 x64
 
-**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/latest/download/DownloadsTray-Setup-1.0.0-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. PowerShell jest już w pakiecie. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
+**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.1/DownloadsTray-Setup-1.0.1-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. PowerShell jest już w pakiecie. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
 
 Aby usunąć wersję z instalatora, otwórz **Ustawienia → Aplikacje → Zainstalowane aplikacje → Downloads Tray → Odinstaluj**.
 
@@ -66,7 +66,7 @@ Wyłącz **Uruchamiaj przy logowaniu**, wybierz **Zakończ** i usuń katalog apl
 
 ## Podpis cyfrowy
 
-Wydanie 1.0.0 pozostaje niepodpisane. Przygotowujemy integrację z SignPath Foundation. [Zasady podpisywania kodu](CODE_SIGNING.md).
+Wydanie 1.0.1 pozostaje niepodpisane. Przygotowujemy integrację z SignPath Foundation. [Zasady podpisywania kodu](CODE_SIGNING.md).
 
 ## Licencja
 
