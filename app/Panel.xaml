@@ -33,7 +33,41 @@
    </DockPanel>
    <Border Height="1" Background="{DynamicResource Rule}"/>
    <TextBlock Name="Empty" Foreground="{DynamicResource Muted}" Margin="16,26" FontSize="14">Tu pojawią się pobrane pliki</TextBlock>
-   <StackPanel Name="Rows" Margin="4,4"/>
+   <Grid Margin="4" Background="Transparent">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel Name="Rows"/>
+    <ScrollBar Name="FileScroll" Grid.Column="1" Orientation="Vertical" Width="13" Minimum="0" Maximum="0" SmallChange="1" Visibility="Collapsed" Focusable="False">
+     <ScrollBar.Template>
+      <ControlTemplate TargetType="ScrollBar">
+       <Grid Background="Transparent">
+        <Track Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+         <Track.DecreaseRepeatButton>
+          <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" Opacity="0"/>
+         </Track.DecreaseRepeatButton>
+         <Track.Thumb>
+          <Thumb MinHeight="20">
+           <Thumb.Template>
+            <ControlTemplate TargetType="Thumb">
+             <Grid Background="Transparent">
+              <Border x:Name="Bar" Background="{DynamicResource Muted}" Width="4" CornerRadius="3" Margin="0,2" Opacity=".75"/>
+             </Grid>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Width" Value="7"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource Accent}"/></Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate>
+           </Thumb.Template>
+          </Thumb>
+         </Track.Thumb>
+         <Track.IncreaseRepeatButton>
+          <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False" Opacity="0"/>
+         </Track.IncreaseRepeatButton>
+        </Track>
+       </Grid>
+      </ControlTemplate>
+     </ScrollBar.Template>
+    </ScrollBar>
+   </Grid>
    <Border Background="{DynamicResource Footer}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7" Padding="12">
     <Button Name="Folder" Height="32" Background="{DynamicResource ControlFill}" BorderBrush="{DynamicResource Outline}">
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">

@@ -192,9 +192,14 @@ $menu=[Markup.XamlReader]::Parse((Read-View 'Options.xaml'))
 $viewer=[Markup.XamlReader]::Parse((Read-View 'Viewer.xaml'))
 $viewer.Resources[[System.Windows.Controls.Button]]=$panel.Resources[[System.Windows.Controls.Button]]
 $rows=$panel.FindName('Rows')
+$scroll=$panel.FindName('FileScroll')
 $empty=$panel.FindName('Empty')
 $state=@{files=$null;fresh=@{};items=@();first=$true;until=[datetime]::MinValue;closed=[datetime]::MinValue;style=0;exit=$false;error=$false;next=[datetime]::MinValue;preview=![File]::Exists($hideFile);dirty=$true}
 $state.sort=Get-SortMode
+$state.order=@()
+$state.offset=0
+$state.wheel=0
+$state.limit=8
 function Update-FolderLabels {
     $custom=$folder -ne $downloads
     $state.title=if($custom){[DirectoryInfo]::new($folder).Name}else{Localize 'Pobrane'}
@@ -303,7 +308,7 @@ function Select-VisibleFiles {
     $selection.anchor=$null
     foreach($item in $state.items){
         if(!$item.Active){
-            $selection.paths[$item.Path]=$true
+            $selection.paths[$item.Path]=$item
             if(!$selection.anchor){$selection.anchor=$item.Path}
         }
     }
@@ -313,16 +318,19 @@ function Switch-SelectedFile($entry,[bool]$range,[bool]$add){
     if(!$entry -or $entry.Active){return}
     $path=$entry.Path
     if($range){
-        $visible=@(foreach($item in $state.items){if(!$item.Active){$item.Path}})
-        $from=[array]::IndexOf($visible,$selection.anchor)
-        $to=[array]::IndexOf($visible,$path)
+        $paths=@(foreach($file in $state.order){$file.FullName})
+        $from=[array]::IndexOf($paths,$selection.anchor)
+        $to=[array]::IndexOf($paths,$path)
         if($to -lt 0){return}
         if($from -lt 0){$from=$to;$selection.anchor=$path}
         if(!$add){$selection.paths.Clear()}
-        foreach($i in $from..$to){$selection.paths[$visible[$i]]=$true}
+        foreach($i in $from..$to){
+            $item=New-DownloadItem $state.order[$i]
+            if(!$item.Active){$selection.paths[$item.Path]=$item}
+        }
     }else{
         if($selection.paths.ContainsKey($path)){$selection.paths.Remove($path)}
-        else{$selection.paths[$path]=$true}
+        else{$selection.paths[$path]=$entry}
         $selection.anchor=if($selection.paths.Count){$path}else{$null}
     }
     Update-Selection
@@ -335,15 +343,18 @@ function Invoke-RowAction($entry,[bool]$picker,[System.Windows.Input.ModifierKey
         Switch-SelectedFile $entry $shift $ctrl
     }else{Open-Item $entry $false}
 }
+function Get-SelectedItems {
+    foreach($file in $state.order){
+        if($selection.paths.ContainsKey($file.FullName)){$selection.paths[$file.FullName]}
+    }
+}
 function New-FileTransfer($entry,[bool]$move) {
     if(!$entry -or $entry.Active -or ![File]::Exists($entry.Path)){return}
     $files=[System.Collections.Specialized.StringCollection]::new()
     if($selection.paths.ContainsKey($entry.Path)){
-        foreach($item in $state.items){
-            if(!$item.Active -and $selection.paths.ContainsKey($item.Path)){
-                if(![File]::Exists($item.Path)){return}
-                [void]$files.Add($item.Path)
-            }
+        foreach($item in (Get-SelectedItems)){
+            if(!(Test-CurrentFile $item)){return}
+            [void]$files.Add($item.Path)
         }
         if(!$files.Count -or $files.Count -ne $selection.paths.Count){return}
     }else{[void]$files.Add($entry.Path)}
@@ -361,7 +372,7 @@ function Copy-SelectedFiles {
     if(!$selection.paths.Count -or $gesture.dragging){return}
     $feedback.ok=$false
     try {
-        $firstSelected=$state.items | Where-Object {$selection.paths.ContainsKey($_.Path)} | Select-Object -First 1
+        $firstSelected=@($selection.paths.Values)[0]
         $transfer=New-FileTransfer $firstSelected $false
         if(!$transfer){
             $feedback.message=if($polish){'Brak pliku w folderze'}else{'File no longer available'}
@@ -572,14 +583,19 @@ function New-FileRow {
     $ui.LookBtn.Add_Click({Show-FilePreview $this.Tag})
     return $row
 }
-function Update-List {
+function Update-List([bool]$scrolling=$false) {
     $state.dirty=$false
     $state.day=[datetime]::Today
     $empty.Visibility=if($state.error -or !$state.items.Count){'Visible'}else{'Collapsed'}
-    $visible=@{}
-    foreach($item in $state.items){if(!$item.Active){$visible[$item.Path]=$true}}
-    foreach($path in @($selection.paths.Keys)){if(!$visible.ContainsKey($path)){$selection.paths.Remove($path)}}
-    if($selection.anchor -and !$visible.ContainsKey($selection.anchor)){$selection.anchor=$null}
+    if(!$scrolling){
+        $state.syncScroll=$true
+        try{
+            $scroll.Maximum=[math]::Max(0,$state.order.Count-$state.limit)
+            $scroll.LargeChange=$scroll.ViewportSize=$state.limit
+            $scroll.Value=$state.offset
+            $scroll.Visibility=if(!$state.error -and $scroll.Maximum -gt 0){'Visible'}else{'Collapsed'}
+        }finally{$state.syncScroll=$false}
+    }
     if($state.error){
         $rows.Children.Clear()
         $empty.Text=if($polish){'Folder jest niedostępny'}else{'Folder unavailable'}
@@ -637,14 +653,14 @@ function Update-List {
         Request-Thumbnail $entry $ui.Thumbnail $mark $row
     }
     Update-Selection
-    if($panel.IsVisible){$panel.UpdateLayout();Set-Position $panel}
+    if(!$scrolling -and $panel.IsVisible){$panel.UpdateLayout();Set-Position $panel}
 }
 function Update-Icon {
     $value=if($state.active){2}elseif($state.fresh.Count){1}else{0}
     if($state.style -ne $value){$tray.Icon=$icons[$value];$state.style=$value}
     $label=if($value -eq 2){"Pobieranie ($($state.active))"}elseif($value -eq 1){"Nowe pliki ($($state.fresh.Count))"}else{'Downloads Tray'}
     if(!$polish){$label=$label.Replace('Pobieranie','Downloading').Replace('Nowe pliki','New files')}
-    if($state.items.Count -gt 0){$label+=[Environment]::NewLine+$state.items[0].Name}
+    if($state.order.Count -gt 0){$label+=[Environment]::NewLine+$partialSuffix.Replace($state.order[0].Name,'')}
     if($label.Length -gt 62){$label=$label.Substring(0,61)+'…'}
     if($tray.Text -ne $label){$tray.Text=$label}
 }
@@ -666,6 +682,38 @@ function Update-ProgressRows {
         }
     }
 }
+function Set-FileWindow([int]$index){
+    $state.offset=[math]::Clamp($index,0,[math]::Max(0,$state.order.Count-$state.limit))
+    $count=[math]::Min($state.limit,$state.order.Count)
+    $items=[object[]]::new($count)
+    for($i=0;$i -lt $count;$i++){
+        $items[$i]=New-DownloadItem $state.order[$state.offset+$i]
+    }
+    $state.items=$items
+    $state.dirty=$true
+}
+function Move-FileWindow([int]$index){
+    if($state.modal -or $gesture.dragging -or $gesture.button -or $state.error){return}
+    $scroll.Value=[math]::Clamp($index,0,[int]$scroll.Maximum)
+}
+$scroll.Add_ValueChanged({
+    if($state.syncScroll -or $state.error){return}
+    $next=[int][math]::Round($this.Value)
+    if($next -eq $state.offset){return}
+    Set-FileWindow $next
+    Update-List $true
+})
+$panel.Add_PreviewMouseWheel({
+    if($scroll.Maximum -le 0){return}
+    $_.Handled=$true
+    if($state.wheel*$_.Delta -lt 0){$state.wheel=0}
+    $lines=[SystemParameters]::WheelScrollLines
+    if($lines -lt 0){$lines=$state.limit}
+    $state.wheel+=$_.Delta*[math]::Min($lines,$state.limit)
+    $step=[int][math]::Truncate($state.wheel/120.0)
+    $state.wheel-=$step*120
+    if($step){Move-FileWindow ($state.offset-$step)}
+})
 function Read-Folder([bool]$force=$false){
     $dir=[DirectoryInfo]::new($folder)
     $stamp=$dir.LastWriteTimeUtc.Ticks
@@ -682,21 +730,21 @@ function Read-Folder([bool]$force=$false){
     }
     $limit=[math]::Max(3,[math]::Min(8,[int][math]::Floor(([SystemParameters]::WorkArea.Height-160)/54)))
     $found=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $recent=[Collections.Generic.PriorityQueue[FileInfo,long]]::new($limit)
+    # Sort file metadata once per scan. Scrolling only rebinds the visible slots.
+    $order=[FileInfo[]]::new($all.Length)
+    $count=0
     $mode=$state.sort
-    if($mode -ne 'Newest'){
-        # Retain only the best visible rows, even when sorting a large folder.
-        # The final index keeps ties distinct and points back into the original scan.
-        $ranked=[Collections.Generic.SortedSet[ValueTuple[int,long,string,string,int]]]::new()
+    if($mode -eq 'Newest'){
+        $keys=[long[]]::new($all.Length)
+    }else{
+        $keys=[ValueTuple[int,long,string,string][]]::new($all.Length)
         $descending=$mode -in 'NameDesc','TypeDesc','Largest'
         $busyRank=if($descending){1}else{-1}
-        $fileIndex=-1
     }
     $active=0;$added=0;$newest=$null;$latest=-1L
-    # Keep only the visible entries. A partial file outranks every completed file.
+    # A partial file outranks every completed file.
     $offset=[datetime]::MaxValue.Ticks+1L
     foreach($f in $all){
-        if($mode -ne 'Newest'){$fileIndex++}
         if(($f.Attributes -band 6) -or $f.Name -match '^(\.|~\$)|\.tmp$|^desktop\.ini$'){continue}
         $path=$f.FullName
         [void]$found.Add($path)
@@ -708,40 +756,38 @@ function Read-Folder([bool]$force=$false){
             if(!$busy -and !$panel.IsVisible){$state.fresh[$path]=$true}
         }
         if($busy){$active++}
-        if($mode -ne 'Newest'){
+        $order[$count]=$f
+        if($mode -eq 'Newest'){
+            if($busy){$ticks+=$offset}
+            $keys[$count]=-$ticks
+        }else{
             $group=0;$number=0L;$type=''
             if($busy){$group=$busyRank;$number=$busyRank*$ticks}
             elseif($mode -eq 'Oldest'){$number=$ticks}
             elseif($mode -in 'Largest','Smallest'){$number=$f.Length}
             elseif($mode -in 'TypeAsc','TypeDesc'){$type=$f.Extension.ToUpperInvariant()}
-            [void]$ranked.Add([ValueTuple[int,long,string,string,int]]::new($group,$number,$type,$f.Name.ToUpperInvariant(),$fileIndex))
-            if($ranked.Count -gt $limit){
-                if($descending){[void]$ranked.Remove($ranked.Min)}else{[void]$ranked.Remove($ranked.Max)}
-            }
-            continue
+            $keys[$count]=[ValueTuple[int,long,string,string]]::new($group,$number,$type,$f.Name.ToUpperInvariant())
         }
-        if($busy){$ticks+=$offset}
-        if($recent.Count -lt $limit){$recent.Enqueue($f,$ticks)}
-        else{[void]$recent.EnqueueDequeue($f,$ticks)}
+        $count++
     }
     foreach($path in @($state.fresh.Keys)){if(!$found.Contains($path)){$state.fresh.Remove($path)}}
-    if($mode -eq 'Newest'){
-        $items=[object[]]::new($recent.Count)
-        while($recent.Count){
-            $index=$recent.Count-1
-            $items[$index]=New-DownloadItem ($recent.Dequeue())
+    [array]::Resize([ref]$order,$count)
+    [array]::Sort($keys,$order,0,$count)
+    if($mode -ne 'Newest' -and $descending){[array]::Reverse($order)}
+    $start=$state.offset
+    if($start -and $state.items.Count){
+        $top=$state.items[0].Path
+        for($i=0;$i -lt $count;$i++){
+            if($order[$i].FullName -eq $top){$start=$i;break}
         }
-    }else{
-        $items=[object[]]::new($ranked.Count)
-        $index=0
-        foreach($rank in $ranked){
-            $items[$index++]=New-DownloadItem $all[$rank.Item5]
-        }
-        if($descending){[array]::Reverse($items)}
     }
+    foreach($path in @($selection.paths.Keys)){
+        if(!$found.Contains($path)){$selection.paths.Remove($path)}
+    }
+    if($selection.anchor -and !$found.Contains($selection.anchor)){$selection.anchor=$null}
     $state.error=$false;$state.stamp=$stamp;$state.next=[datetime]::UtcNow.AddSeconds(30)
-    $state.items=$items;$state.files=$found;$state.first=$false;$state.active=$active
-    $state.dirty=$true
+    $state.order=$order;$state.limit=$limit;$state.files=$found;$state.first=$false;$state.active=$active
+    Set-FileWindow $start
     if($panel.IsVisible){Update-List}
     elseif($added -and $state.preview -and !$force){Show-Hint (New-DownloadItem $newest) $added}
     Update-Icon
@@ -804,9 +850,7 @@ function Move-FileToBin([string]$path){
 }
 function Invoke-RecycleSelection {
     if($gesture.dragging -or $state.modal -or !$selection.paths.Count){return}
-    $batch=@(foreach($item in $state.items){
-        if(!$item.Active -and $selection.paths.ContainsKey($item.Path)){$item}
-    })
+    $batch=@(Get-SelectedItems)
     if(!$batch.Count -or $batch.Count -ne $selection.paths.Count){return}
     $state.modal=$true
     try {
@@ -898,9 +942,9 @@ function Show-FilePreview($entry){
     }
 }
 function Show-SelectedPreview {
+    if($selection.paths.Count -eq 1){Show-FilePreview (@($selection.paths.Values)[0]);return}
     foreach($row in $rows.Children){
         $entry=$row.Tag.FileBtn.Tag
-        if($selection.paths.Count -eq 1 -and $selection.paths.ContainsKey($entry.Path)){Show-FilePreview $entry;return}
         if(!$selection.paths.Count -and ($row.IsMouseOver -or $row.IsKeyboardFocusWithin)){Show-FilePreview $entry;return}
     }
 }
@@ -919,6 +963,8 @@ function Show-Panel([bool]$keepSelection=$false) {
     $menu.Hide()
     $preview.Hide()
     if(!$panel.IsVisible){
+        $state.wheel=0
+        if($state.offset){Set-FileWindow 0}
         if(!$keepSelection -and $selection.paths.Count){Clear-FileSelection}
         $selection.anchor=$null
         if($state.dirty -or $state.day -ne [datetime]::Today){Update-List}
@@ -939,6 +985,17 @@ $panel.Add_PreviewKeyDown({
     if($key -eq 'Apps' -or ($key -eq 'F10' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Shift')){
         $_.Handled=$true
         if(!$_.IsRepeat){Show-Options $true}
+    }elseif($key -in 'PageUp','PageDown','Prior','Next','Home','End','Up','Down'){
+        $_.Handled=$true
+        $next=switch([string]$key){
+            'Home'{0}
+            'End'{$scroll.Maximum}
+            'Up'{$state.offset-1}
+            'Down'{$state.offset+1}
+            {$_ -in 'PageUp','Prior'}{$state.offset-$state.limit}
+            default{$state.offset+$state.limit}
+        }
+        Move-FileWindow $next
     }elseif($_.Key -eq 'Delete'){
         $_.Handled=$true
         if(!$_.IsRepeat){Invoke-RecycleSelection}
@@ -975,6 +1032,7 @@ function Set-SortMode([string]$mode){
         [File]::WriteAllText($sortFile,$mode)
     }
     $state.sort=$mode
+    $state.offset=$state.wheel=0
     Update-SortLabels
     Update-FolderLabels
     Read-Folder $true
@@ -1053,6 +1111,8 @@ function Set-WatchedPath([string]$path){
     if($monitor.watcher){$monitor.watcher.Dispose();$monitor.watcher=$null}
     $monitor.pending=$false
     $script:folder=$path
+    $state.offset=$state.wheel=0
+    $state.order=@()
     $preview.Hide()
     $selection.paths.Clear();$selection.anchor=$null;$feedback.until=[datetime]::MinValue
     $state.items=@();$state.active=0;$state.fresh.Clear();$state.files=$null

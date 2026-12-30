@@ -38,6 +38,7 @@ Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzał
 | Czynność | Jak to zrobić |
 | --- | --- |
 | Zmień folder | W panelu naciśnij **Shift+F10** albo kliknij prawym przyciskiem ikonę przy zegarze i wybierz **Wybierz folder…**. Opcja **Przywróć Pobrane** przywraca domyślną listę. Ustawienia przeglądarki pozostają bez zmian. |
+| Przewijaj listę (wersja ze źródeł) | Użyj kółka myszy, paska przewijania, strzałek, Page Up, Page Down, Home lub End. Pliki pozostają zaznaczone podczas przewijania. |
 | Sortuj listę | Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek panelu i wybierz **Sortowanie**. Datę, nazwę, rozmiar i rozszerzenie można sortować w obu kierunkach. Trwające pobrania pozostają u góry. |
 | Podejrzyj plik | Najedź na miniaturę, aby ją powiększyć. Kliknij oko lub zaznacz jeden plik i naciśnij **Spację**. Zamknij podgląd klawiszem **Esc**. |
 | Przenieś zaznaczone pliki do Kosza | Kliknij kosz lub naciśnij **Delete** i potwierdź listę. Funkcja obejmuje ukończone pliki na lokalnych dyskach stałych. Pomija łącza i pliki zastępcze w chmurze. |
@@ -53,7 +54,7 @@ Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzał
 
 ## Jak działa
 
-Aplikacja lokalnie sprawdza wybrany folder (domyślnie Pobrane) i pokazuje do ośmiu plików w wybranej kolejności. Widzi również pliki skopiowane do tego folderu. Pliki w innych lokalizacjach pozostają poza listą. Żółta kropka oznacza wykrycie pliku tymczasowego, np. `.crdownload` lub `.part`. Zielona sygnalizuje nowy gotowy plik. Rozpoznawanie pobierania zależy od sposobu zapisu używanego przez przeglądarkę.
+Aplikacja lokalnie sprawdza wybrany folder (domyślnie Pobrane) i pokazuje jednocześnie do ośmiu plików w wybranej kolejności. Widzi również pliki skopiowane do tego folderu. Pliki w innych lokalizacjach pozostają poza listą. Żółta kropka oznacza wykrycie pliku tymczasowego, np. `.crdownload` lub `.part`. Zielona sygnalizuje nowy gotowy plik. Rozpoznawanie pobierania zależy od sposobu zapisu używanego przez przeglądarkę.
 
 Podgląd wyświetla do 32 768 znaków tekstu lub obraz w formacie obsługiwanym przez zainstalowane kodeki Windows. Na liście i w powiadomieniach zobaczysz miniatury obrazów, pierwszej strony PDF i podglądy zapisane w plikach PPTX i DOCX. Bez osadzonej miniatury aplikacja spróbuje pokazać tekst z pierwszego slajdu lub początku dokumentu. Miniatury powstają lokalnie w tle. Aplikacja pomija przy tym pliki powyżej 64 MB, ścieżki UNC, łącza i pliki dostępne tylko w chmurze. Przy nieobsługiwanych formatach wyświetla informacje o pliku. Kolejność sortowania zapisuje w %LOCALAPPDATA%\DownloadsTray\sort.txt. Ścieżkę wybranego folderu aplikacja zapisuje w %LOCALAPPDATA%\DownloadsTray\folder.txt.
 

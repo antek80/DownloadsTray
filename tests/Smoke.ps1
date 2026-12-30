@@ -265,10 +265,40 @@ try {
             if((Get-SortMode) -ne $key -or $menu.FindName('SortSummary').Text -ne $sortLabels[$key]){throw 'Saved sort preference'}
             $checks=@($menu.FindName('SortChoices').Children | Where-Object {$_.Content.Children[0].Visibility -eq 'Visible'})
             if($checks.Count -ne 1 -or $checks[0].Tag -ne $key){throw 'Sort check mark'}
+            if($state.offset -ne 0 -or $scroll.Visibility -ne 'Visible'){throw 'Sort should start at top'}
+            Move-FileWindow $scroll.Maximum
+            $tail=@($entries | Sort-Object -Property $modes[$key],Name -Descending:$desc | Select-Object -Last $state.limit -ExpandProperty Name)
+            if(($state.items.Name -join '|') -cne ($tail -join '|')){throw "Scrolled order $key"}
+            Move-FileWindow 0
         }
         Click-Control ($menu.FindName('SortBack'))
         if($menu.FindName('MainOptions').Visibility -ne 'Visible' -or [File]::Exists($sortFile)){throw 'Sort reset'}
         'PASS - eight sort modes, full folder, active download first, persistence and menu'
+        $firstFile=$state.items[1]
+        Switch-SelectedFile $firstFile $false $false
+        $wheel=[System.Windows.Input.MouseWheelEventArgs]::new([System.Windows.Input.Mouse]::PrimaryDevice,1,-120)
+        $wheel.RoutedEvent=[UIElement]::PreviewMouseWheelEvent
+        $rows.Children[1].Tag.FileBtn.RaiseEvent($wheel)
+        if(!$wheel.Handled -or ([SystemParameters]::WheelScrollLines -ne 0 -and !$state.offset)){throw 'Mouse wheel'}
+        Move-FileWindow $scroll.Maximum
+        $lastFile=$state.items[-1]
+        Switch-SelectedFile $lastFile $false $false
+        $pair=@($firstFile.Path,$lastFile.Path)
+        $transfer=New-FileTransfer $lastFile $false
+        if(($transfer.Data.GetFileDropList() -join '|') -cne ($pair -join '|')){throw 'Cross-page drag'}
+        Move-FileWindow 0
+        if(!$rows.Children[1].Tag.Pick.IsChecked){throw 'Lost check after scrolling'}
+        Copy-SelectedFiles
+        if(($state.clipboard.GetFileDropList() -join '|') -cne ($pair -join '|')){throw 'Cross-page copy'}
+        $state.testMoves=@()
+        Invoke-RecycleSelection
+        if(($state.testMoves -join '|') -cne ($pair -join '|')){throw 'Cross-page mock recycling'}
+        Move-FileWindow $scroll.Maximum
+        Switch-SelectedFile $firstFile $true $false
+        if($selection.paths.Count -ne $entries.Count){throw 'Cross-page range'}
+        Set-WatchedPath $fixture
+        if($state.offset -or $selection.paths.Count -or $scroll.Value -or ($state.limit -ge 5 -and $scroll.Visibility -ne 'Collapsed')){throw 'Folder scroll reset'}
+        'PASS - scroll, wheel, range, copy, drag, mock recycling and folder reset'
     }finally{
         foreach($name in ($sortNames+@('loading.part','.ignored'))){[File]::Delete((Join-Path $sortFolder $name))}
         [Directory]::Delete($sortFolder)

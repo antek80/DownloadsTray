@@ -21,6 +21,7 @@ The 1.0.2 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) 
 | Action | How |
 | --- | --- |
 | Choose a folder | Right-click the tray icon or panel header, or press **Shift+F10** in the panel. Select **Choose folder…**. **Restore Downloads** returns to the default. This changes only the list, leaving browser settings alone. |
+| Scroll through the folder (source version) | Use the mouse wheel, scrollbar, arrow keys, Page Up/Down, Home or End. Files remain selected as you scroll. |
 | Sort the list | Right-click the tray icon or panel header, then choose **Sort by**. Sort by date, name, size or file extension in either direction. Active downloads stay at the top. |
 | Preview a file | Hover over a thumbnail for a larger view. Click the eye or select one file and press **Space**. Press **Esc** to close. |
 | Recycle selected files | Click the trash icon or press **Delete** and confirm the list. Only completed files on local fixed drives are eligible. Links and cloud placeholders are excluded. |
@@ -32,7 +33,7 @@ The 1.0.2 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) 
 | Drag a group | Drag the name or icon of a selected file. Hold Shift before dragging to request a move. |
 | Clear selection or close | Esc |
 
-The app follows the Windows theme and uses Polish on Polish Windows, English elsewhere. The menu controls previews and startup. The panel shows up to eight files in the selected order from the chosen folder (Downloads by default), including locally copied files. A yellow dot indicates a partial file such as `.crdownload` or `.part`. A green dot indicates new completed files. Detection depends on the way the downloading app writes files.
+The app follows the Windows theme and uses Polish on Polish Windows, English elsewhere. The menu controls previews and startup. The panel shows up to eight files at a time in the selected order from the chosen folder (Downloads by default), including locally copied files. A yellow dot indicates a partial file such as `.crdownload` or `.part`. A green dot indicates new completed files. Detection depends on the way the downloading app writes files.
 
 ## Build and test
 
