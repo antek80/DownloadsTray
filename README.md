@@ -1,6 +1,6 @@
 # Downloads Tray
 
-[**Download the Windows 11 x64 installer**](https://github.com/antek80/DownloadsTray/releases/download/v1.0.3/DownloadsTray-Setup-1.0.3-x64.exe) · [Releases and checksums](https://github.com/antek80/DownloadsTray/releases) · [Po polsku](README.pl.md)
+[**Download the Windows 11 x64 installer**](https://github.com/antek80/DownloadsTray/releases/download/v1.0.4/DownloadsTray-Setup-1.0.4-x64.exe) · [Releases and checksums](https://github.com/antek80/DownloadsTray/releases) · [Po polsku](README.pl.md)
 
 Open recent downloads from a small arrow next to the Windows clock. Select files, copy them with **Ctrl+C** or drag the group into a folder, a chat or an email.
 
@@ -10,11 +10,11 @@ Open recent downloads from a small arrow next to the Windows clock. Select files
 
 ## Install
 
-1. Download **DownloadsTray-Setup-1.0.3-x64.exe** and run it on Windows 11 x64.
-2. Choose whether to start at sign-in. Setup installs for your account. The published 1.0.3 installer includes PowerShell. Starting with the 1.0.4 source build, the app uses Windows .NET Framework and WPF.
+1. Download **DownloadsTray-Setup-1.0.4-x64.exe** and run it on Windows 11 x64.
+2. Choose whether to start at sign-in. Setup installs for your account. The 2.17 MB installer uses the .NET Framework and WPF included with Windows.
 3. Launch **Downloads Tray** from Start. The app runs in the notification area without a taskbar button. Starting with 1.0.4 it requests a place beside the clock once per new icon. Windows controls final placement. If the arrow is hidden, drag it from the overflow menu to the clock.
 
-The 1.0.3 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the status of the proposed SignPath Foundation integration. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
+The 1.0.4 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the status of the proposed SignPath Foundation integration. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
 
 ## Use
 
@@ -37,7 +37,7 @@ The app follows the Windows theme and uses Polish on Polish Windows, English els
 
 ## Download progress
 
-The source build adds **Browser download progress** to the tray icon's right-click menu. The list and the short notification show percentage, estimated time left and speed. Estimates disappear when a transfer stalls. When the total is unknown the app shows the downloaded size and speed.
+Right-click the tray icon and enable **Browser download progress**. The list and the short notification show percentage, estimated time left and speed. Estimates disappear when a transfer stalls. When the total is unknown the app shows the downloaded size and speed.
 
 This option is off by default. For active .crdownload files it checks local shared_proto_db journals in standard Vivaldi, Chrome, Edge and Brave profiles, matching the temporary path and start time. It does not open browsing history or transmit data. Availability depends on browser version and mode. The preference is saved in %LOCALAPPDATA%\DownloadsTray\browser-progress.
 

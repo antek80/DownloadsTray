@@ -8,7 +8,7 @@ Szybki dostęp do ostatnich pobrań z paska zadań Windows 11. Kliknij strzałk�
 
 ## Instalacja na Windows 11 x64
 
-**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.3/DownloadsTray-Setup-1.0.3-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. Opublikowane wydanie 1.0.3 zawiera PowerShell. Od wersji 1.0.4 aplikacja korzysta z systemowego .NET Framework i WPF. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
+**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.4/DownloadsTray-Setup-1.0.4-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. Instalator ma 2,17 MB. Aplikacja korzysta z systemowego .NET Framework i WPF. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
 
 Aby usunąć wersję z instalatora, otwórz **Ustawienia → Aplikacje → Zainstalowane aplikacje → Downloads Tray → Odinstaluj**.
 
@@ -48,7 +48,7 @@ Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek listy. W tym menu 
 
 ## Jak działa
 
-W wersji ze źródeł kliknij prawym przyciskiem ikonę obok zegara i wybierz **Postęp z przeglądarki**. Lista i krótkie powiadomienie pokazują procent, przybliżony czas do końca i prędkość. Po zatrzymaniu transferu oszacowanie znika. Gdy rozmiar jest nieznany, zobaczysz pobrany rozmiar i prędkość.
+Kliknij prawym przyciskiem ikonę obok zegara i wybierz **Postęp z przeglądarki**. Lista i krótkie powiadomienie pokazują procent, przybliżony czas do końca i prędkość. Po zatrzymaniu transferu oszacowanie znika. Gdy rozmiar jest nieznany, zobaczysz pobrany rozmiar i prędkość.
 
 Opcja jest domyślnie wyłączona. Dla aktywnych plików .crdownload aplikacja sprawdza lokalne dzienniki shared_proto_db w standardowych profilach Vivaldi, Chrome, Edge i Brave. Dopasowuje ścieżkę i czas pobierania. Nie odczytuje historii stron ani nie wysyła danych. Dostępność informacji zależy od wersji i trybu pracy przeglądarki. Ustawienie jest zapisywane w %LOCALAPPDATA%\DownloadsTray\browser-progress.
 
@@ -75,7 +75,7 @@ Wyłącz **Uruchamiaj przy logowaniu**, wybierz **Zakończ** i usuń katalog apl
 
 ## Podpis cyfrowy
 
-Wydanie 1.0.3 pozostaje niepodpisane. Przygotowujemy integrację z SignPath Foundation. [Zasady podpisywania kodu](CODE_SIGNING.md).
+Wydanie 1.0.4 pozostaje niepodpisane. Przygotowujemy integrację z SignPath Foundation. [Zasady podpisywania kodu](CODE_SIGNING.md).
 
 ## Licencja
 
