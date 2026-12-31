@@ -8,30 +8,22 @@ Szybki dostęp do ostatnich pobrań z paska zadań Windows 11. Kliknij strzałk�
 
 ## Instalacja na Windows 11 x64
 
-**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.3/DownloadsTray-Setup-1.0.3-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. PowerShell jest już w pakiecie. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
+**[Pobierz instalator EXE](https://github.com/antek80/DownloadsTray/releases/download/v1.0.3/DownloadsTray-Setup-1.0.3-x64.exe)** i uruchom go. Instalacja obejmuje tylko bieżące konto. Opublikowane wydanie 1.0.3 zawiera PowerShell. Od wersji 1.0.4 aplikacja korzysta z systemowego .NET Framework i WPF. Autostart można włączyć w instalatorze lub menu aplikacji. Instalator jest niepodpisany, więc Windows może ostrzec przed uruchomieniem lub je zablokować.
 
 Aby usunąć wersję z instalatora, otwórz **Ustawienia → Aplikacje → Zainstalowane aplikacje → Downloads Tray → Odinstaluj**.
 
 ## Uruchomienie z kodu źródłowego
 
-Aplikacja wymaga Windows 11 i [PowerShell 7.2 lub nowszego](https://github.com/PowerShell/PowerShell/releases) z poleceniem `pwsh`. Interfejs jest dostępny po polsku i angielsku i korzysta z WPF, Windows Forms oraz systemowych ikon Segoe Fluent Icons.
-
-1. [Pobierz ZIP](https://github.com/antek80/DownloadsTray/archive/refs/heads/main.zip) i rozpakuj go w folderze, w którym chcesz zachować aplikację.
-2. Otwórz terminal w katalogu zawierającym ten plik README.
-3. Zbuduj moduł podglądu dokumentów systemowym kompilatorem .NET Framework i uruchom aplikację.
+Aplikacja jest napisana w C# i działa w Windows 11 x64. Do zbudowania programu potrzebujesz PowerShell 7.2 lub nowszego. Skrypt korzysta z kompilatora .NET Framework dołączonego do systemu. Uruchom w katalogu repozytorium poniższe polecenia.
 
 ```powershell
-pwsh -NoProfile -File .\installer\BuildPreview.ps1
-pwsh -NoProfile -STA -File .\app\DownloadsTray.ps1
+pwsh -NoProfile -File .\installer\Compile.ps1 -Tests
+.\app\DownloadsTray.exe
 ```
 
-Aby uruchomić ją w tle z PowerShell 7, użyj poniższego polecenia.
+Język możesz wybrać opcją `-pl` lub `-en`. Instalator zbudujesz poleceniem `pwsh -NoProfile -File .\installer\Build.ps1` po zainstalowaniu Inno Setup 6.7.4. Wynik trafi do katalogu `dist`.
 
-```powershell
-Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile -STA -WindowStyle Hidden -File ".\app\DownloadsTray.ps1"'
-```
-
-Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzałkę pobierania obok zegara. Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek listy. W tym menu możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie skryptu otwiera listę istniejącej instancji.
+Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzałkę pobierania obok zegara. Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek listy. W tym menu możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie programu otwiera listę istniejącej instancji.
 
 ## Obsługa
 
@@ -67,12 +59,13 @@ Program nie wymaga konta ani serwera. Korzysta z systemowego schowka po wybraniu
 ## Testy i rozwój
 
 ```powershell
-pwsh -NoProfile -STA -File .\tests\Smoke.ps1
+pwsh -NoProfile -File .\tests\Smoke.ps1 -Ui pl
+pwsh -NoProfile -File .\tests\Smoke.ps1 -Ui en
 ```
 
-Testy korzystają z plików tymczasowych. Sprawdzają zaznaczanie, odświeżanie listy, format danych schowka i grupowanie plików do przeciągnięcia. Zastępują zapis do schowka i docelową operację przeciągania funkcjami testowymi. Opcja `-Render` odświeża zrzut w `docs/panel.png` na przykładowych danych.
+Testy korzystają z plików tymczasowych. Sprawdzają między innymi podglądy, postęp pobierania, zaznaczanie, format danych schowka i grupowanie plików do przeciągnięcia. Pozostawiają schowek i pliki użytkownika bez zmian.
 
-Logika znajduje się w [app/DownloadsTray.ps1](app/DownloadsTray.ps1), a widoki w plikach XAML w tym samym katalogu. Zgłoszenia błędów i pull requesty są mile widziane. Przed wysłaniem zrzutu ekranu lub logu usuń prywatne nazwy i ścieżki.
+Punkt wejścia znajduje się w [app/Tray.cs](app/Tray.cs). Widoki XAML z tego samego katalogu są osadzane w EXE. Zgłoszenia błędów i pull requesty są mile widziane. Przed wysłaniem zrzutu ekranu lub logu usuń prywatne nazwy i ścieżki.
 
 ## Usunięcie wersji uruchomionej ze źródeł
 

@@ -8,7 +8,7 @@ The project maintainer [@antek80](https://github.com/antek80) is the committer, 
 
 ## What will be signed
 
-The signing workflow targets the Windows x64 setup executable built from this repository. It does not submit individual Microsoft runtime files for signing. The build checks the runtime archive hash and the Microsoft signature on PowerShell before packaging.
+The signing workflow targets the Windows x64 setup executable built from this repository. The 1.0.4 build uses Windows .NET Framework and packages two locally compiled executables. The proposed signature covers the installer only.
 
 The workflow is manually triggered on the main branch and requires an approved SignPath configuration. It checks the returned installer's Authenticode signature, timestamp, publisher, product name and version. Checksums are calculated after signing. The workflow produces an artifact for review and cannot publish a public release. The maintainer must verify the release before publication.
 
@@ -18,4 +18,4 @@ The optional browser progress feature reads recent local Chromium shared_proto_d
 
 Downloads Tray reads the names, timestamps and sizes of files in the selected folder (Downloads by default) and uses the Windows clipboard when the user requests a copy. It automatically reads local images and PDF, DOCX and PPTX files for thumbnails, and reads text previews on request. The bundled DocumentPreview helper runs locally. The app caches up to ten previews in memory. A custom folder path is saved locally in %LOCALAPPDATA%\DownloadsTray\folder.txt. On confirmation, the app asks Windows to recycle the selected files. It does not send download history or file contents to the project, SignPath or an analytics service. The user's destination application handles files they open, paste or drag. The preview preference and any application error log stay on the device.
 
-The bundled PowerShell runtime is a separate Microsoft component. See [Microsoft's PowerShell telemetry documentation](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_telemetry) and [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement) for runtime data handling.
+The 1.0.3 installer included a PowerShell runtime. The C# build uses the Windows .NET Framework already on the machine.
