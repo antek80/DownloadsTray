@@ -40,7 +40,8 @@
    </Grid>
    <StackPanel VerticalAlignment="Center">
     <TextBlock Name="FileName" FontSize="14" TextTrimming="CharacterEllipsis" Margin="0,0,4,1"/>
-    <TextBlock Name="Meta" FontSize="12" Foreground="{DynamicResource Muted}"/>
+    <TextBlock Name="Meta" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+    <ProgressBar Name="Progress" Height="4" Margin="0,3,6,0" Visibility="Collapsed" BorderThickness="0" Foreground="{DynamicResource Accent}" Background="{DynamicResource Outline}"/>
    </StackPanel>
   </DockPanel>
  </Button>

@@ -37,6 +37,10 @@ The app follows the Windows theme and uses Polish on Polish Windows, English els
 
 ## Build and test
 
+The source build adds **Browser download progress** to the tray icon's right-click menu. The list and the short notification show percentage, estimated time left and speed. Estimates disappear when a transfer stalls. When the total is unknown the app shows the downloaded size and speed.
+
+This option is off by default. For active .crdownload files it checks local shared_proto_db journals in standard Vivaldi, Chrome, Edge and Brave profiles, matching the temporary path and start time. It does not open browsing history or transmit data. Availability depends on browser version and mode. The preference is saved in %LOCALAPPDATA%\DownloadsTray\browser-progress.
+
 For source builds use Windows 11 x64 and PowerShell 7.2 or newer. BuildPreview uses the system .NET Framework compiler and Windows Runtime metadata to build the local document preview helper. Run from the repository root.
 
 ```powershell

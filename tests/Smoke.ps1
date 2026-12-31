@@ -191,12 +191,52 @@ try {
     [File]::AppendAllText($partial.Path,'12345')
     Update-ProgressRows
     if($initialRow.FindName('Meta').Text -notmatch '9 B'){throw 'Progress label not updated'}
+    $bar=$initialRow.FindName('Progress')
+    if(!$bar.IsIndeterminate -or $bar.Visibility -ne 'Visible' -or $browser.enabled){throw 'Unknown size or opt-in default'}
+    # Synthetic Chromium DownloadDBEntry in a single LevelDB WriteBatch.
+    function Pack-Number([long]$n){
+        while($n -ge 128){[byte](128 -bor ($n -band 127));$n=$n -shr 7}
+        [byte]$n
+    }
+    function Pack-Bytes([byte[]]$bytes){(Pack-Number $bytes.Length);$bytes}
+    function New-TestRecord([string]$path,[int]$status){
+        $pickle=[byte[]]::new(4)+[BitConverter]::GetBytes($path.Length)+[Text.Encoding]::Unicode.GetBytes($path)
+        $started=[long]([File]::GetCreationTimeUtc($partial.Path).ToFileTimeUtc()/10000)
+        $info=@(80,20,106)+(Pack-Bytes $pickle)+@(120,9,128,1)+(Pack-Number $started)+@(168,1,$status)
+        $entry=@(10)+(Pack-Bytes (@(34)+(Pack-Bytes $info)))
+        $key=[Text.Encoding]::ASCII.GetBytes('21_download,'+[guid]::NewGuid().ToString())
+        $batch=[byte[]]::new(8)+[BitConverter]::GetBytes(1)+@(1)+(Pack-Bytes $key)+(Pack-Bytes $entry)
+        [byte[]]::new(4)+[BitConverter]::GetBytes([uint16]$batch.Length)+@(1)+$batch
+    }
+    $profileDir=Join-Path $browser.local 'Vivaldi\User Data\Profile 1\shared_proto_db'
+    [void][Directory]::CreateDirectory($profileDir)
+    $dbFile=Join-Path $profileDir '000003.log'
+    [File]::WriteAllBytes($dbFile,((New-TestRecord $partial.Path 0)+(New-TestRecord $partial.Path 1)+@(0,0,0,0,250,0,1)))
+    $originalHash=(Get-FileHash -LiteralPath $dbFile).Hash
+    Click-Control $menu.FindName('BrowserProgress')
+    Update-ProgressRows
+    if(!$browser.enabled -or !$browser.job -or !$browser.job.Wait(3000)){throw 'Missing background query'}
+    Update-ProgressRows
+    $t=$transfers[$partial.Path]
+    if($t.Total -ne 20 -or $bar.Value -ne 45 -or $bar.IsIndeterminate){throw "Wrong progress $($bar.Value) / $($t.Total)"}
+    if((Get-FileHash -LiteralPath $dbFile).Hash -ne $originalHash){throw 'Browser data changed'}
+    Update-Transfer $t 10 ($t.Since+1000)
+    Set-ProgressView $partial $bar $initialRow.Tag.Meta
+    if($initialRow.Tag.Meta.Text -notmatch '50%.*~10 s.*1 B/s'){throw $initialRow.Tag.Meta.Text}
+    Update-Transfer $t 10 ($t.Changed+5100)
+    if(!$t.Stalled -or $t.Rate){throw 'Stale ETA'}
+    Update-Transfer $t 2 ($t.Changed+5500)
+    if($t.Rate -or $t.Bytes -ne 2){throw 'Restart after truncation'}
+    Click-Control $menu.FindName('BrowserProgress')
+    if($browser.enabled -or $transfers.Count -or [File]::Exists($progressFile)){throw 'Opt-out should clear data'}
+    'PASS - local browser opt-in, read-only totals, percentage, ETA, stall and reset'
     $finished=Join-Path $fixture 'Prezentacja.pptx'
     [File]::Move($partial.Path,$finished)
     [File]::SetLastWriteTimeUtc($finished,[datetime]::UtcNow.AddSeconds(15))
     Read-Folder $true
     Update-List
     if($rows.Children[0] -ne $initialRow -or $state.active){throw 'Unexpected partial row state'}
+    if($bar.Visibility -ne 'Collapsed' -or $bar.IsIndeterminate){throw 'Stale progress bar'}
     $pick=$initialRow.FindName('Pick')
     if($pick.Visibility -ne 'Visible' -or $pick.Tag.Path -ne $finished){throw 'Stale checkbox'}
     Click-Control $pick
@@ -311,6 +351,12 @@ try {
     foreach($name in 'test.txt','test.png'){[File]::Delete((Join-Path $alternate $name))}
     [Directory]::Delete($alternate)
     [File]::Delete((Join-Path $fixture '.folder-test'))
+    [File]::Delete((Join-Path $fixture '.progress-test'))
+    [File]::Delete((Join-Path $fixture '.test-profiles\Vivaldi\User Data\Profile 1\shared_proto_db\000003.log'))
+    foreach($sub in '.test-profiles\Vivaldi\User Data\Profile 1\shared_proto_db','.test-profiles\Vivaldi\User Data\Profile 1','.test-profiles\Vivaldi\User Data','.test-profiles\Vivaldi','.test-profiles'){
+        $testDir=Join-Path $fixture $sub
+        if([Directory]::Exists($testDir)){[Directory]::Delete($testDir)}
+    }
     if($tray){$tray.Dispose()}
     if($signal){$signal.Dispose()}
     if($stopSignal){$stopSignal.Dispose()}

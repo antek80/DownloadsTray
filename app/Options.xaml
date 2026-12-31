@@ -59,6 +59,12 @@
      <TextBlock VerticalAlignment="Center">Pokazuj krótki podgląd</TextBlock>
     </StackPanel>
    </Button>
+   <Button Name="BrowserProgress" Height="34" ToolTip="Odczytuj lokalnie rozmiar i postęp aktywnych pobrań z baz Vivaldi, Chrome, Edge i Brave.">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Name="BrowserGlyph" FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE73E;"/>
+     <TextBlock VerticalAlignment="Center">Postęp z przeglądarki</TextBlock>
+    </StackPanel>
+   </Button>
    <Button Name="Login" Height="34">
     <StackPanel Orientation="Horizontal">
      <TextBlock Name="LoginGlyph" FontFamily="Segoe Fluent Icons" FontSize="16" Margin="10,0,12,0" VerticalAlignment="Center" Text="&#xE73E;"/>

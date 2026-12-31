@@ -48,6 +48,7 @@ Name: "startup"; Description: "{cm:StartAtLogin}"; Flags: unchecked
 [Files]
 Source: "..\app\DownloadsTray.ps1"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\DocumentPreview.exe"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "..\app\BrowserProgress.dll"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\DownloadsTray.ico"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\app\*.xaml"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -66,6 +67,7 @@ Filename: "{#Pwsh}"; Parameters: "-NoLogo -NoProfile -STA -WindowStyle Hidden -F
 [UninstallDelete]
 Type: files; Name: "{localappdata}\DownloadsTray\folder.txt"
 Type: files; Name: "{localappdata}\DownloadsTray\sort.txt"
+Type: files; Name: "{localappdata}\DownloadsTray\browser-progress"
 Type: dirifempty; Name: "{localappdata}\DownloadsTray"
 Type: files; Name: "{userstartup}\Downloads Tray.lnk"
 Type: files; Name: "{app}\app\bez-podgladu"

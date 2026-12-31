@@ -17,6 +17,8 @@ $en=@{
     'Ostatnio pobrane'='Recent downloads'
     'Otwórz folder Pobrane'='Open Downloads folder'
     'Pokazuj krótki podgląd'='Show download previews'
+    'Postęp z przeglądarki'='Browser download progress'
+    'Odczytuj lokalnie rozmiar i postęp aktywnych pobrań z baz Vivaldi, Chrome, Edge i Brave.'='Read active download sizes and progress locally from Vivaldi, Chrome, Edge and Brave databases.'
     'Uruchamiaj przy logowaniu'='Start at sign-in'
     'Zakończ'='Quit'
     'Wyczyść zaznaczenie (Esc)'='Clear selection (Esc)'
@@ -97,6 +99,10 @@ function Get-WatchedPath {
     return $downloads
 }
 $folder=Get-WatchedPath
+$progressFile=if($test){Join-Path $downloads '.progress-test'}else{Join-Path ([Path]::GetDirectoryName($configFile)) 'browser-progress'}
+$transfers=@{}
+$browser=@{enabled=[File]::Exists($progressFile);job=$null;next=0L;pending=@{}}
+$browser.local=if($test){Join-Path $downloads '.test-profiles'}else{[Environment]::GetFolderPath('LocalApplicationData')}
 $sortFile=if($test){Join-Path $downloads '.sort-test'}else{Join-Path ([Path]::GetDirectoryName($configFile)) 'sort.txt'}
 $sortLabels=if($polish){
     [ordered]@{Newest='Najnowsze';Oldest='Najstarsze';NameAsc='Nazwa A–Z';NameDesc='Nazwa Z–A';Largest='Największe';Smallest='Najmniejsze';TypeAsc='Typ A–Z';TypeDesc='Typ Z–A'}
@@ -236,7 +242,10 @@ function Show-Hint($item,$number) {
 
     $preview.FindName('StatusIcon').Text=if($item.Active){[char]0xE896}else{[char]0xE930}
     $preview.FindName('State').Text=$label
-
+    $preview.Tag=$item
+    $bar=$preview.FindName('Progress')
+    if($item.Active){Set-ProgressView $item $bar $preview.FindName('State')}
+    else{$bar.IsIndeterminate=$false;$bar.Visibility='Collapsed'}
     $preview.FindName('Item').Text=$item.Name
     Request-Thumbnail $item $preview.FindName('Thumbnail') $preview.FindName('StatusIcon') $null
     Show-View $preview
@@ -259,10 +268,13 @@ function Open-Item($entry,[bool]$reveal) {
         [void][System.Windows.MessageBox]::Show($message,'Downloads Tray')
     }
 }
-function Format-Details($entry){
-    $size=[double]$entry.Size;$i=0
+function Format-Bytes([double]$size){
+    $i=0
     while($size -ge 1024 -and $i -lt 4){$size/=1024;$i++}
-    $text=$size.ToString('0.#')+' '+@('B','KB','MB','GB','TB')[$i]
+    return $size.ToString('0.#')+' '+@('B','KB','MB','GB','TB')[$i]
+}
+function Format-Details($entry){
+    $text=Format-Bytes $entry.Size
     if($entry.Active){if(!$polish){return "Downloading  ·  $text"};return "Pobieranie  ·  $text"}
     $day=$entry.Time.ToLocalTime()
     $when=if($day.Date -eq [datetime]::Today){'dzisiaj, '+$day.ToString('HH:mm')}elseif($day.Date -eq [datetime]::Today.AddDays(-1)){'wczoraj, '+$day.ToString('HH:mm')}else{$day.ToString('d MMM yyyy')}
@@ -572,7 +584,7 @@ $slots=[Collections.Generic.List[object]]::new(8)
 function New-FileRow {
     $row=[Markup.XamlReader]::Parse($rowMarkup)
     $ui=@{Selected=$null;Day=$null}
-    foreach($part in 'FileName','Ext','Thumbnail','Meta','FileBtn','Pick','LookBtn','SelectBtn','Highlight'){
+    foreach($part in 'FileName','Ext','Thumbnail','Meta','Progress','FileBtn','Pick','LookBtn','SelectBtn','Highlight'){
         $ui[$part]=$row.FindName($part)
     }
     $row.Tag=$ui
@@ -619,6 +631,7 @@ function Update-List([bool]$scrolling=$false) {
             $ui.Day=$state.day
         }
         $btn.Tag=$ui.Pick.Tag=$ui.SelectBtn.Tag=$ui.LookBtn.Tag=$entry
+        if($entry.Active){Set-ProgressView $entry $ui.Progress $ui.Meta $btn}
         if($same){continue}
         $ui.FileName.Text=$entry.Name
         $ext=[Path]::GetExtension($entry.Name).TrimStart('.').ToUpperInvariant()
@@ -640,8 +653,11 @@ function Update-List([bool]$scrolling=$false) {
             $ui.Meta.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Accent')
             $pick.Visibility='Hidden'
             $ui.LookBtn.Visibility='Hidden'
-            $btn.ToolTip=$entry.Name
+            [System.Windows.Controls.Grid]::SetColumnSpan($btn,2)
         }else{
+            [System.Windows.Controls.Grid]::SetColumnSpan($btn,1)
+            $ui.Progress.IsIndeterminate=$false
+            $ui.Progress.Visibility='Collapsed'
             $mark.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'IconInk')
             $ui.Meta.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty,'Muted')
             $pick.Visibility='Visible'
@@ -670,16 +686,138 @@ function New-DownloadItem([FileInfo]$file){
     $time=if($file.LastWriteTimeUtc -gt $file.CreationTimeUtc){$file.LastWriteTimeUtc}else{$file.CreationTimeUtc}
     [pscustomobject]@{Path=$file.FullName;Name=$name;Active=$name -ne $file.Name;Time=$time;Size=$file.Length;Created=$file.CreationTimeUtc;Modified=$file.LastWriteTimeUtc;Attributes=$file.Attributes}
 }
-function Update-ProgressRows {
-    for($i=0;$i -lt $state.items.Count;$i++){
-        $item=$state.items[$i]
-        if(!$item.Active){break}
-        $file=[FileInfo]::new($item.Path)
-        if(!$file.Exists){$state.stamp=$null;return}
-        if($item.Size -ne $file.Length){
-            $item.Size=$file.Length
-            $slots[$i].Tag.Meta.Text=Format-Details $item
+function Reset-Transfers {
+    $transfers.Clear()
+    $browser.job=$null;$browser.pending.Clear();$browser.next=0L
+}
+function Get-Transfer($item,[long]$now){
+    $t=$transfers[$item.Path]
+    if(!$t -or $t.Created -ne $item.Created){
+        $t=@{Created=$item.Created;Total=0L;Received=0L;Bytes=$item.Size;Rate=0.0;Changed=$now;
+             Base=$item.Size;Since=$now;Stalled=$false;Sparse=$false;Sampled=$false}
+        $transfers[$item.Path]=$t
+        $browser.next=0L
+    }
+    return $t
+}
+function Update-Transfer($t,[long]$length,[long]$now){
+    if($length -gt $t.Total){$t.Total=0L}
+    # A parallel download can reserve all its space before the last byte arrives.
+    $size=if($t.Total -and $t.Sparse){$t.Received}
+          elseif($t.Total -and $length -eq $t.Total -and $t.Received -lt $length){
+              if($t.Sampled -and $t.Bytes -lt $length){[math]::Max([long]$t.Bytes,[long]$t.Received)}else{$t.Received}
+          }else{$length}
+    # Directory listings can report stale sizes for open files. Start timing
+    # from the first direct file query, not from the initial directory scan.
+    if(!$t.Sampled -or $size -lt $t.Bytes -or $now-$t.Since -gt 10000){
+        $t.Base=$t.Bytes=$size;$t.Since=$t.Changed=$now;$t.Rate=0.0
+        $t.Sampled=$true
+    }
+    if($size -ne $t.Bytes){$t.Changed=$now;$t.Bytes=$size}
+    $t.Stalled=$now-$t.Changed -ge 5000
+    if($t.Stalled){
+        $t.Rate=0.0;$t.Base=$size;$t.Since=$now
+    }elseif($now-$t.Since -ge 700 -and $size -gt $t.Base){
+        $speed=1000.0*($size-$t.Base)/($now-$t.Since)
+        $t.Rate=if($t.Rate){0.65*$t.Rate+0.35*$speed}else{$speed}
+        $t.Base=$size;$t.Since=$now
+    }
+}
+function Format-TimeLeft([double]$seconds){
+    $s=[math]::Max(1.0,[math]::Ceiling($seconds))
+    if($s -lt 60){return "~$s s"}
+    $m=[math]::Floor($s/60)
+    if($m -lt 60){return ('~{0} min {1:00} s' -f $m,($s%60))}
+    return ('~{0} h {1:00} min' -f [math]::Floor($m/60),($m%60))
+}
+function Set-ProgressView($item,$bar,$label,$button=$null){
+    $t=Get-Transfer $item ([Environment]::TickCount64)
+    $bar.Visibility='Visible'
+    $bar.IsIndeterminate=!$t.Total
+    $size=Format-Bytes $t.Bytes
+    $detail=$size
+    if($t.Total){
+        $bar.Value=[math]::Min(100.0,100.0*$t.Bytes/$t.Total)
+        $text="$([math]::Floor($bar.Value))%"
+        $detail+=' / '+(Format-Bytes $t.Total)
+        if($t.Bytes -ge $t.Total){
+            $text+=if($polish){'  ·  Kończenie…'}else{'  ·  Finishing…'}
+        }elseif($t.Rate){
+            $text+='  ·  '+(Format-TimeLeft (($t.Total-$t.Bytes)/$t.Rate))
+        }else{$text+='  ·  '+$detail}
+    }else{
+        $bar.Value=0
+        $text=$size
+        if(!$t.Rate -and !$t.Stalled){$text=if($polish){"Pobieranie  ·  $size"}else{"Downloading  ·  $size"}}
+    }
+    if(!$t.Total -or $t.Bytes -lt $t.Total){
+        if($t.Stalled){$text+=if($polish){'  ·  Oczekiwanie'}else{'  ·  Waiting'}}
+        elseif($t.Rate){$text+='  ·  '+(Format-Bytes $t.Rate)+'/s'}
+    }
+    $label.Text=$text
+    if($button){$button.ToolTip=$item.Name+[Environment]::NewLine+$detail}
+}
+function Update-BrowserSizes([long]$now,$items){
+    if(!$browser.enabled){return}
+    if($browser.job){
+        if(!$browser.job.IsCompleted){return}
+        try{
+            $results=$browser.job.GetAwaiter().GetResult()
+            foreach($path in $results.Keys){
+                $t=$transfers[$path]
+                if($t -and $t -eq $browser.pending[$path]){
+                    $match=$results[$path]
+                    # Ignore older downloads that used the same temporary name.
+                    if([math]::Abs($t.Created.ToFileTimeUtc()/10000-$match[2]) -lt 600000){
+                        $t.Total=$match[0];$t.Received=$match[1]
+                    }
+                }
+            }
+        }catch{$browser.next=$now+30000}
+        $browser.job=$null;$browser.pending.Clear()
+    }
+    if($now -lt $browser.next){return}
+    $browser.next=$now+2500
+    foreach($item in $items){
+        if(!$item.Path.EndsWith('.crdownload',[StringComparison]::OrdinalIgnoreCase)){continue}
+        $t=Get-Transfer $item $now
+        if((!$t.Total -and !$t.Stalled) -or (($t.Sparse -or $item.Size -eq $t.Total) -and $t.Received -lt $t.Total -and $now-$t.Changed -lt 30000)){
+            $browser.pending[$item.Path]=$t
         }
+    }
+    if(!$browser.pending.Count){return}
+    try{
+        if(!('DownloadsTray.BrowserProgress' -as [type])){Add-Type -LiteralPath "$root\BrowserProgress.dll"}
+        $browser.job=[DownloadsTray.BrowserProgress]::ReadAsync($browser.local,[string[]]$browser.pending.Keys)
+    }catch{$browser.pending.Clear();$browser.next=$now+30000}
+}
+function Update-ProgressRows {
+    $now=[Environment]::TickCount64
+    $state.sampleAt=$now+1000
+    $active=@{}
+    foreach($item in $state.items){
+        if(!$item.Active){break}
+        $active[$item.Path]=$item
+    }
+    $hint=$preview.IsVisible -and $preview.Tag.Active
+    if($hint -and !$active.ContainsKey($preview.Tag.Path)){$active[$preview.Tag.Path]=$preview.Tag}
+    Update-BrowserSizes $now $active.Values
+    foreach($item in $active.Values){
+        $file=[FileInfo]::new($item.Path)
+        if(!$file.Exists -or $file.CreationTimeUtc -ne $item.Created){$state.stamp=$null;continue}
+        $t=Get-Transfer $item $now
+        $item.Size=$file.Length
+        $t.Sparse=[bool]($file.Attributes -band [FileAttributes]::SparseFile)
+        Update-Transfer $t $item.Size $now
+        if($hint -and $preview.Tag.Path -eq $item.Path){
+            Set-ProgressView $item $preview.FindName('Progress') $preview.FindName('State')
+        }
+    }
+    if(!$panel.IsVisible -and !$test){$state.dirty=$true;return}
+    foreach($row in $rows.Children){
+        $ui=$row.Tag
+        $item=$active[$ui.FileBtn.Tag.Path]
+        if($item){Set-ProgressView $item $ui.Progress $ui.Meta $ui.FileBtn}
     }
 }
 function Set-FileWindow([int]$index){
@@ -718,7 +856,7 @@ function Read-Folder([bool]$force=$false){
     $dir=[DirectoryInfo]::new($folder)
     $stamp=$dir.LastWriteTimeUtc.Ticks
     if(!$force -and !$state.error -and $stamp -eq $state.stamp -and [datetime]::UtcNow -lt $state.next){
-        if($panel.IsVisible -and $state.active){Update-ProgressRows}
+        if($state.active){Update-ProgressRows}
         return
     }
     try{$all=$dir.GetFiles()}catch{
@@ -771,6 +909,9 @@ function Read-Folder([bool]$force=$false){
         $count++
     }
     foreach($path in @($state.fresh.Keys)){if(!$found.Contains($path)){$state.fresh.Remove($path)}}
+    foreach($path in @($transfers.Keys)){if(!$found.Contains($path)){$transfers.Remove($path)}}
+    if(!$active){$browser.job=$null;$browser.pending.Clear();$browser.next=0L}
+    if($preview.IsVisible -and $preview.Tag.Active -and !$found.Contains($preview.Tag.Path)){$preview.Hide()}
     [array]::Resize([ref]$order,$count)
     [array]::Sort($keys,$order,0,$count)
     if($mode -ne 'Newest' -and $descending){[array]::Reverse($order)}
@@ -1083,6 +1224,7 @@ function Show-Options([bool]$keyboard=$false) {
     Show-SortOptions $false
     $point=if($keyboard){$panel.PointToScreen([System.Windows.Point]::new(32,40))}else{[System.Windows.Forms.Cursor]::Position}
     $menu.FindName('HintGlyph').Visibility=if($state.preview){'Visible'}else{'Hidden'}
+    $menu.FindName('BrowserGlyph').Visibility=if($browser.enabled){'Visible'}else{'Hidden'}
     $menu.FindName('LoginGlyph').Visibility=if([File]::Exists($link)){'Visible'}else{'Hidden'}
     $panel.Hide()
     $menu.Opacity=0
@@ -1111,6 +1253,7 @@ function Set-WatchedPath([string]$path){
     if($monitor.watcher){$monitor.watcher.Dispose();$monitor.watcher=$null}
     $monitor.pending=$false
     $script:folder=$path
+    Reset-Transfers
     $state.offset=$state.wheel=0
     $state.order=@()
     $preview.Hide()
@@ -1161,6 +1304,19 @@ $menu.FindName('Hint').Add_Click({
     $state.preview=!$state.preview
     if(!$state.preview){$preview.Hide()}
     if(!$test){if($state.preview){[File]::Delete($hideFile)}else{[File]::WriteAllText($hideFile,'')}}
+})
+$menu.FindName('BrowserProgress').Add_Click({
+    $menu.Hide()
+    try{
+        if($browser.enabled){[File]::Delete($progressFile)}
+        else{
+            [void][Directory]::CreateDirectory([Path]::GetDirectoryName($progressFile))
+            [File]::WriteAllText($progressFile,'')
+        }
+        $browser.enabled=!$browser.enabled
+        Reset-Transfers
+        $state.dirty=$true
+    }catch{Save-Failure $_}
 })
 $menu.FindName('Login').Add_Click({
     $menu.Hide()
@@ -1244,7 +1400,7 @@ $timer.Add_Tick({
         if(!$monitor.watcher -or $now -ge $monitor.check){
             $monitor.check=$now.AddSeconds(3)
             Read-Folder
-        }elseif($panel.IsVisible -and $state.active -and !$state.error){
+        }elseif($state.active -and !$state.error -and ($panel.IsVisible -or $preview.IsVisible -or [Environment]::TickCount64 -ge $state.sampleAt)){
             Update-ProgressRows
         }
     }catch{Save-Failure $_}
