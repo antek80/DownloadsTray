@@ -51,8 +51,35 @@ namespace DownloadsTray
                 Thread.Sleep(10);
             }
         }
+        void CheckPlacement()
+        {
+            string key = @"Software\DownloadsTrayTest-" + Guid.NewGuid().ToString("N");
+            string exe = Path.Combine(downloads,"DownloadsTray.exe");
+            using (var root = Registry.CurrentUser.CreateSubKey(key))
+            try
+            {
+                using (var other = root.CreateSubKey("101"))
+                using (var own = root.CreateSubKey("102"))
+                {
+                    other.SetValue("ExecutablePath",exe+".other");
+                    other.SetValue("UID",1);
+                    own.SetValue("ExecutablePath",exe);
+                    own.SetValue("UID",2);
+                    Check(PlaceIcon(root,exe)==Placement.Pending,"wait for own tray registration");
+                    own.SetValue("UID",1);
+                    Check(PlaceIcon(root,exe)==Placement.Refresh && Object.Equals(own.GetValue("IsPromoted"),1)
+                        && other.GetValue("IsPromoted")==null,"only our icon is placed by the clock");
+                    own.DeleteValue("IsPromoted");
+                    Check(PlaceIcon(root,exe)==Placement.Ready && own.GetValue("IsPromoted")==null,
+                        "preserve a subsequent manual move");
+                }
+            }
+            finally { Registry.CurrentUser.DeleteSubKeyTree(key); }
+        }
         void CheckTray()
         {
+            Check(new[]{panel,menu,viewer,hint}.All(w=>!w.ShowInTaskbar),"tray only, no taskbar windows");
+            CheckPlacement();
             Scan();
             panel.ShowActivated = false; panel.Opacity = 0; panel.Left = -6000; panel.Top = -6000;
             panel.Show(); panel.UpdateLayout();
@@ -98,7 +125,7 @@ namespace DownloadsTray
             Check(data.GetFileDropList().Count == 3 && ((MemoryStream)data.GetData("Preferred DropEffect")).ToArray()[0] == 1,"multi-file copy");
             Check(((MemoryStream)Transfer(files[1],true).GetData("Preferred DropEffect")).ToArray()[0] == 2,"move drag");
             var dialog = Confirmation(Batch());
-            Check(Btn(dialog,"Cancel").IsDefault && Find<ItemsControl>(dialog,"Batch").Items.Count == 3,"recycle review and default cancellation");
+            Check(!dialog.ShowInTaskbar && Btn(dialog,"Cancel").IsDefault && Find<ItemsControl>(dialog,"Batch").Items.Count == 3,"tray-only recycle review and default cancellation");
             dialog.Close();
             var path = files[1].Full;
             File.Delete(path);

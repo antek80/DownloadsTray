@@ -68,6 +68,7 @@ Filename: "{#Program}"; Parameters: "-ExitApp"; WorkingDir: "{app}\app"; Flags: 
 Type: files; Name: "{localappdata}\DownloadsTray\folder.txt"
 Type: files; Name: "{localappdata}\DownloadsTray\sort.txt"
 Type: files; Name: "{localappdata}\DownloadsTray\browser-progress"
+Type: files; Name: "{localappdata}\DownloadsTray\tray-entry.txt"
 Type: dirifempty; Name: "{localappdata}\DownloadsTray"
 Type: files; Name: "{userstartup}\Downloads Tray.lnk"
 Type: files; Name: "{app}\app\bez-podgladu"

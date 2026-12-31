@@ -12,7 +12,7 @@ Open recent downloads from a small arrow next to the Windows clock. Select files
 
 1. Download **DownloadsTray-Setup-1.0.3-x64.exe** and run it on Windows 11 x64.
 2. Choose whether to start at sign-in. Setup installs for your account. The published 1.0.3 installer includes PowerShell. Starting with the 1.0.4 source build, the app uses Windows .NET Framework and WPF.
-3. Launch **Downloads Tray** from Start. If Windows hides the arrow in the overflow menu, drag it next to the clock.
+3. Launch **Downloads Tray** from Start. The app runs in the notification area without a taskbar button. Starting with 1.0.4 it requests a place beside the clock once per new icon. Windows controls final placement. If the arrow is hidden, drag it from the overflow menu to the clock.
 
 The 1.0.3 installer is unsigned. See the [Code signing policy](CODE_SIGNING.md) for the status of the proposed SignPath Foundation integration. Windows may display a warning or block installation. The release includes a SHA-256 checksum. Uninstall from **Settings → Apps → Installed apps → Downloads Tray**.
 

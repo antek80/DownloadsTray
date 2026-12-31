@@ -23,7 +23,9 @@ pwsh -NoProfile -File .\installer\Compile.ps1 -Tests
 
 Język możesz wybrać opcją `-pl` lub `-en`. Instalator zbudujesz poleceniem `pwsh -NoProfile -File .\installer\Build.ps1` po zainstalowaniu Inno Setup 6.7.4. Wynik trafi do katalogu `dist`.
 
-Jeśli Windows ukryje ikonę, rozwiń obszar powiadomień i przeciągnij strzałkę pobierania obok zegara. Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek listy. W tym menu możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie programu otwiera listę istniejącej instancji.
+Program ma tylko ikonę w obszarze powiadomień. Od wersji 1.0.4 przy pierwszej rejestracji ikony próbuje umieścić ją przy zegarze i zapamiętuje jej identyfikator w pliku tray-entry.txt. Późniejsze ręczne przeniesienie ikony pozostaje w mocy. Jeśli Windows ukryje ikonę, przeciągnij ją z menu ukrytych ikon obok zegara.
+
+Kliknij prawym przyciskiem ikonę przy zegarze lub nagłówek listy. W tym menu możesz włączyć start przy logowaniu i wyłączyć krótkie podglądy nazw plików. Ponowne uruchomienie programu otwiera listę istniejącej instancji.
 
 ## Obsługa
 

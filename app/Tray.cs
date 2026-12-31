@@ -191,9 +191,77 @@ namespace DownloadsTray
         void Start()
         {
             icon.Visible = true;
+            PlaceNewTrayIcon();
             MonitorFolder();
             Scan();
             timer.Start();
+        }
+
+        // Explorer creates a per-user entry asynchronously. This preference is
+        // Windows-specific and optional. Never create shell keys or touch other icons.
+        const string TraySettings = @"Control Panel\NotifyIconSettings";
+        enum Placement { Pending, Ready, Refresh }
+        Placement PlaceIcon(RegistryKey settings, string executable)
+        {
+            if (settings == null) return Placement.Pending;
+            string match = null;
+            foreach (string name in settings.GetSubKeyNames())
+            {
+                using (var entry = settings.OpenSubKey(name))
+                {
+                    if (!OurIcon(entry,executable)) continue;
+                    if (match != null) return Placement.Ready;
+                    match = name;
+                }
+            }
+            if (match == null) return Placement.Pending;
+            // Do this once per registration so a subsequent manual move is respected.
+            if (Read("tray-entry.txt") == match) return Placement.Ready;
+            bool changed = false;
+            using (var entry = settings.OpenSubKey(match,true))
+            {
+                if (!OurIcon(entry,executable)) return Placement.Pending;
+                if (entry.GetValue("IsPromoted") == null)
+                {
+                    entry.SetValue("IsPromoted",1,RegistryValueKind.DWord);
+                    changed = true;
+                }
+            }
+            Save("tray-entry.txt",match);
+            return changed ? Placement.Refresh : Placement.Ready;
+        }
+        static bool OurIcon(RegistryKey entry,string executable)
+        {
+            return entry != null && CI.Equals(entry.GetValue("ExecutablePath") as string,executable)
+                && Object.Equals(entry.GetValue("UID"),1);
+        }
+        async void PlaceNewTrayIcon()
+        {
+            if (test) return;
+            string executable = Forms.Application.ExecutablePath;
+            try
+            {
+                foreach (int delay in new[]{150,350,1000,2500,6000,12000})
+                {
+                    await Task.Delay(delay);
+                    if (exiting) return;
+                    var state = await Task.Run(delegate {
+                        using (var root = Registry.CurrentUser.OpenSubKey(TraySettings))
+                            return PlaceIcon(root,executable);
+                    });
+                    if (exiting) return;
+                    if (state == Placement.Pending) continue;
+                    if (state == Placement.Refresh)
+                    {
+                        icon.Visible = false;
+                        icon.Visible = true;
+                    }
+                    return;
+                }
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (System.Security.SecurityException) { }
+            catch (IOException) { }
         }
         void Quit() { exiting = true; timer.Stop(); Application.Current.Shutdown(); }
         public void Dispose()
